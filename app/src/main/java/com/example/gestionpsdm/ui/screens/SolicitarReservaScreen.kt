@@ -41,16 +41,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.example.gestionpsdm.viewmodel.ClimaViewModel
+import com.example.gestionpsdm.ui.components.TarjetaClima
+import com.example.gestionpsdm.utils.FechasApi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SolicitarReservaScreen(
     viewModel: ReservaViewModel,
+    climaViewModel: ClimaViewModel,
     modifier: Modifier = Modifier,
     idEspacio: String
 ) {
     val estado by viewModel.estado.collectAsState()
     val guardando by viewModel.guardando.collectAsState()
+    val estadoClima by climaViewModel.estado.collectAsState()
     val ahora = Date()
     var revision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -61,6 +66,21 @@ fun SolicitarReservaScreen(
 
     LaunchedEffect(idEspacio, fecha, revision) {
         viewModel.observarFecha(idEspacio, fecha)
+    }
+    val fechaIso = fecha?.let {
+        FechasApi.aIso(it)
+    }
+
+    LaunchedEffect(idEspacio, fechaIso) {
+
+        if (fechaIso != null) {
+
+            climaViewModel.consultarPronostico(fechaIso)
+
+        } else {
+
+            climaViewModel.limpiarPronostico()
+        }
     }
 
     if (mostrarCalendario) {
@@ -142,7 +162,13 @@ fun SolicitarReservaScreen(
                 }
             }
         }
+        if (fechaIso != null) {
 
+            TarjetaClima(
+                estado = estadoClima,
+                fecha = fechaIso
+            )
+        }
         if (fecha != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),

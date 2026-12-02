@@ -27,6 +27,7 @@ import com.example.gestionpsdm.ui.screens.*
 import com.example.gestionpsdm.ui.theme.GestionPSDMTheme
 import com.example.gestionpsdm.viewmodel.*
 import kotlinx.coroutines.delay
+import com.example.gestionpsdm.remote.client.OpenMeteoClient
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -252,10 +253,35 @@ class MainActivity : ComponentActivity() {
                                     onSolicitarReserva = { navController.navigate("${Screen.SolicitarReserva.route}/$it") })
                             }
                         }
+
                         composable("${Screen.SolicitarReserva.route}/{idEspacio}") { entrada ->
-                            val vm: ReservaViewModel = viewModel(factory = ReservaViewModelFactory(reservas))
-                            entrada.arguments?.getString("idEspacio")?.let { SolicitarReservaScreen(viewModel = vm, idEspacio = it) }
+
+                            val vm: ReservaViewModel = viewModel(
+                                factory = ReservaViewModelFactory(reservas)
+                            )
+
+                            val climaRepository = remember {
+                                ClimaRepository(
+                                    api = OpenMeteoClient.api,
+                                    latitud = -33.45,
+                                    longitud = -70.66
+                                )
+                            }
+
+                            val climaViewModel: ClimaViewModel = viewModel(
+                                factory = ClimaViewModelFactory(climaRepository)
+                            )
+
+                            entrada.arguments?.getString("idEspacio")?.let {
+
+                                SolicitarReservaScreen(
+                                    viewModel = vm,
+                                    climaViewModel = climaViewModel,
+                                    idEspacio = it
+                                )
+                            }
                         }
+
                         composable(Screen.MisReservas.route) {
                             val vm = viewModel { ComprobantesViewModel(pagos, reservas, usuarioActual.rol) }
                             PantallaRemota(vm) { MisReservasScreen(vm, it, sesion.clave) }
