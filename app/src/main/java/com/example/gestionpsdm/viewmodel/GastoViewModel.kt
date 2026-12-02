@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.viewmodel
 
 import androidx.lifecycle.ViewModel
@@ -6,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.gestionpsdm.model.CategoriaGasto
 import com.example.gestionpsdm.model.GastoErrores
 import com.example.gestionpsdm.model.GastoFormularioUiState
-import com.example.gestionpsdm.repository.GastosRoomRepository
+import com.example.gestionpsdm.repository.FinanzasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -16,8 +15,9 @@ import java.util.Date
 import java.util.Locale
 
 class GastoViewModel(
-    private val repository: GastosRoomRepository
-) : ViewModel() {
+    private val repository: FinanzasRepository
+) : PantallaRemotaViewModel<List<com.example.gestionpsdm.model.Gasto>>() {
+    override suspend fun leer() = repository.gastos()
 
     private val _estado = MutableStateFlow(GastoFormularioUiState())
     private val _errores = MutableStateFlow(GastoErrores())
@@ -95,12 +95,12 @@ class GastoViewModel(
         // Descripción
         if (datos.descripcion.isBlank()) {
             errorDescripcion = "La descripción es obligatoria"
-        } else if (datos.descripcion.trim().length < 5) {
-            errorDescripcion = "Ingrese al menos 5 caracteres"
+        } else if (datos.descripcion.trim().length !in 5..250) {
+            errorDescripcion = "Ingrese entre 5 y 250 caracteres"
         }
 
         // Monto
-        val montoNumerico = datos.monto.toIntOrNull()
+        val montoNumerico = datos.monto.toLongOrNull()
 
         if (datos.monto.isBlank()) {
             errorMonto = "El monto es obligatorio"
@@ -118,12 +118,7 @@ class GastoViewModel(
         } else if (fechaIngresada == null) {
             errorFecha = "Ingrese una fecha válida (DD/MM/AAAA)"
         } else {
-            val formato = SimpleDateFormat(
-                "dd/MM/yyyy",
-                Locale.forLanguageTag("es-CL")
-            )
-
-            val fechaHoy = convertirFecha(formato.format(Date()))
+            val fechaHoy = convertirFecha(com.example.gestionpsdm.utils.HorariosReserva.fecha(Date()))
 
             if (fechaHoy != null && fechaIngresada.after(fechaHoy)) {
                 errorFecha = "No puede registrar un gasto futuro"
@@ -166,33 +161,20 @@ class GastoViewModel(
         }
 
         val datos = _estado.value
-        val monto = datos.monto.toIntOrNull() ?: return
+        val monto = datos.monto.toLongOrNull() ?: return
         val categoria = datos.categoria ?: return
 
+        if (pantalla.value.ocupado) return
         _guardando.value = true
-
-        viewModelScope.launch {
-            try {
-                repository.agregarGasto(
-                    descripcion = datos.descripcion.trim(),
-                    monto = monto,
-                    fecha = datos.fecha,
-                    categoria = categoria
-                )
-
-                // Limpiar después de guardar correctamente en SQLite.
+        modificar({ error ->
+            _guardando.value = false
+            _errorGuardado.value = error
+            if (error == null) {
                 _estado.value = GastoFormularioUiState()
                 _errores.value = GastoErrores()
                 _gastoGuardado.value = true
-
-            } catch (e: Exception) {
-                _errorGuardado.value =
-                    "No se pudo guardar el gasto. Inténtalo nuevamente."
-
-            } finally {
-                _guardando.value = false
             }
-        }
+        }) { repository.agregarGasto(datos.descripcion, monto, datos.fecha, categoria) }
     }
 
     private fun convertirFecha(fecha: String): Date? {
@@ -208,6 +190,7 @@ class GastoViewModel(
             Locale.forLanguageTag("es-CL")
         )
 
+        formato.timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
         formato.isLenient = false
 
         return try {

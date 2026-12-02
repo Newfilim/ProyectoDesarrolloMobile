@@ -1,9 +1,9 @@
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    id("org.jetbrains.kotlinx.kover") version "0.9.8"
 }
 
 
@@ -14,6 +14,9 @@ android {
     }
 
     defaultConfig {
+        val host = providers.gradleProperty("zarorHost").getOrElse("10.0.2.2")
+        require(host in setOf("10.0.2.2", "127.0.0.1"))
+        buildConfigField("String", "ZAROR_HOST", "\"$host\"")
         applicationId = "com.example.gestionpsdm"
         minSdk = 24
         targetSdk = 36
@@ -40,7 +43,13 @@ android {
         jvmTarget = "11"
     }
     buildFeatures {
+        buildConfig = true
         compose = true
+    }
+    testOptions {
+        unitTests.all {
+            it.useJUnitPlatform()
+        }
     }
 }
 
@@ -57,6 +66,16 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     implementation("io.coil-kt:coil-compose:2.6.0")
     testImplementation(libs.junit)
+// Kotest
+    testImplementation("io.kotest:kotest-runner-junit5-jvm:5.9.1")
+    testImplementation("io.kotest:kotest-assertions-core-jvm:5.9.1")
+
+    // Pruebas de corrutinas
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+
+// Compatibilidad con pruebas JUnit existentes
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.10.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -72,5 +91,8 @@ dependencies {
     // Retrofit y Gson
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.converter.gson)
+
+    // MockK
+    testImplementation("io.mockk:mockk:1.13.13")
 
 }

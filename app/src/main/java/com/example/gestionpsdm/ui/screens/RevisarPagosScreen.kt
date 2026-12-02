@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -34,23 +33,19 @@ import com.example.gestionpsdm.model.Espacio
 import com.example.gestionpsdm.model.EstadoPago
 import com.example.gestionpsdm.model.EstadoReserva
 import com.example.gestionpsdm.model.Reserva
-import com.example.gestionpsdm.repository.UsuariosDemoRepository
+import com.example.gestionpsdm.ui.components.VisorComprobante
 import com.example.gestionpsdm.viewmodel.ComprobantesViewModel
 
 
 @Composable
 fun RevisarPagosScreen(
     comprobantesViewModel: ComprobantesViewModel,
-    espacios: List<Espacio>,
     reservas: List<Reserva>,
     modifier: Modifier = Modifier
 ) {
 
-    val comprobantes = comprobantesViewModel.comprobantesPorReserva
-    val listaComprobantes = comprobantes.toList()
-
     var idPagoProcesando by remember {
-        mutableStateOf<Int?>(null)
+        mutableStateOf<String?>(null)
     }
 
     LazyColumn(
@@ -76,7 +71,7 @@ fun RevisarPagosScreen(
             )
         }
 
-        if (listaComprobantes.isEmpty()) {
+        if (reservas.isEmpty()) {
 
             item {
                 Text(
@@ -88,29 +83,12 @@ fun RevisarPagosScreen(
         } else {
 
             items(
-                items = listaComprobantes,
-                key = { elemento -> elemento.first }
-            ) { elemento ->
-
-                val idReserva = elemento.first
-                val imagen = elemento.second
-
-                val reserva = reservas.find {
-                    it.id == idReserva
-                }
-
-                val residente = UsuariosDemoRepository.obtenerUsuarios().find {
-                    it.id == reserva?.idUsuario
-                }
-
-                val espacio = espacios.find {
-                    it.id == reserva?.idEspacio
-                }
-
-                val estadoPago =
-                    comprobantesViewModel.estadosPorReserva[idReserva]
-                        ?: EstadoPago.PENDIENTE
-
+                items = reservas,
+                key = { it.id }
+            ) { reserva ->
+                val idReserva = reserva.id
+                val pago = requireNotNull(reserva.pago)
+                val estadoPago = pago.estado
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -169,8 +147,7 @@ fun RevisarPagosScreen(
                         )
 
                         Text(
-                            text = residente?.nombre
-                                ?: "Residente no encontrado",
+                            text = reserva.nombreUsuario,
                             style = MaterialTheme.typography.bodyLarge
                         )
 
@@ -182,56 +159,25 @@ fun RevisarPagosScreen(
                         )
 
                         Text(
-                            text = espacio?.nombre
-                                ?: "Espacio no encontrado",
+                            text = reserva.nombreEspacio,
                             style = MaterialTheme.typography.bodyLarge
                         )
 
-                        if (reserva != null) {
-
-                            Text(
-                                text = "Fecha: ${reserva.fecha}",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-
-                            Text(
-                                text = "Horario: ${reserva.horaInicio} - ${reserva.horaFin}",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
 
                         Text(
-                            text = "Comprobante adjunto",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "Fecha: ${reserva.fecha}",
+                            style = MaterialTheme.typography.bodyLarge
                         )
 
                         Text(
-                            text = "Comprueba que la imagen corresponda al pago antes de tomar una decisión.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color =
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Horario: ${reserva.horaInicio} - ${reserva.horaFin}",
+                            style = MaterialTheme.typography.bodyLarge
                         )
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color =
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-
-                            AsyncImage(
-                                model = imagen,
-                                contentDescription =
-                                    "Comprobante de la reserva $idReserva",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(300.dp)
-                                    .padding(8.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
+                        VisorComprobante(pago, comprobantesViewModel)
 
                         if (estadoPago == EstadoPago.EN_REVISION &&
-                            reserva?.estado == EstadoReserva.APROBADA
+                            reserva.estado == EstadoReserva.APROBADA
                         ) {
 
                             Text(
@@ -321,7 +267,7 @@ fun RevisarPagosScreen(
                         if (estadoPago == EstadoPago.RECHAZADO) {
 
                             Text(
-                                text = if (reserva?.estado == EstadoReserva.RECHAZADA) {
+                                text = if (reserva.estado == EstadoReserva.RECHAZADA) {
                                     "Administración rechazó definitivamente esta reserva."
                                 } else {
                                     "Este comprobante fue rechazado."

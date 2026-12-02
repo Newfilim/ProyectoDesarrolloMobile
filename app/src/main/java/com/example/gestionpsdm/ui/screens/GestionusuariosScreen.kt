@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -55,10 +62,9 @@ private fun nombreRol(rol: RolUsuario): String {
 @Composable
 fun GestionUsuariosScreen(
     modifier: Modifier = Modifier,
-    viewModel: GestionUsuariosViewModel = viewModel()
+    viewModel: GestionUsuariosViewModel,
+    usuarios: List<Usuario>
 ) {
-
-    val usuarios = viewModel.obtenerUsuarios()
 
     var mostrarFormulario by remember {
         mutableStateOf(false)
@@ -92,9 +98,7 @@ fun GestionUsuariosScreen(
         mutableStateOf<String?>(null)
     }
 
-    var mensajeGeneral by remember {
-        mutableStateOf<String?>(null)
-    }
+
 
     fun abrirCrear() {
         usuarioEditando = null
@@ -158,21 +162,6 @@ fun GestionUsuariosScreen(
             }
         }
 
-        if (mensajeGeneral != null) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = mensajeGeneral ?: "",
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            }
-        }
 
         if (usuarios.isEmpty()) {
             item {
@@ -289,24 +278,7 @@ fun GestionUsuariosScreen(
                             checked = usuario.activo,
                             onCheckedChange = { nuevoEstado ->
 
-                                val resultado =
-                                    viewModel.cambiarEstadoUsuario(
-                                        usuario.id,
-                                        nuevoEstado
-                                    )
-
-                                mensajeGeneral = if (resultado) {
-
-                                    if (nuevoEstado) {
-                                        "Cuenta habilitada correctamente."
-                                    } else {
-                                        "Cuenta deshabilitada correctamente."
-                                    }
-
-                                } else {
-
-                                    "No se pudo cambiar el estado. Debe existir al menos un administrador activo."
-                                }
+                                viewModel.cambiarEstadoUsuario(usuario.id, nuevoEstado)
                             }
                         )
                     }
@@ -350,6 +322,25 @@ fun GestionUsuariosScreen(
 
             text = {
 
+                val focusManager = LocalFocusManager.current
+
+                val modifierCampo = Modifier
+                    .fillMaxWidth()
+                    .onPreviewKeyEvent { evento ->
+                        if (evento.key == Key.Tab) {
+                            if (evento.type == KeyEventType.KeyUp) {
+                                if (evento.isShiftPressed) {
+                                    focusManager.moveFocus(FocusDirection.Previous)
+                                } else {
+                                    focusManager.moveFocus(FocusDirection.Next)
+                                }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
                 Column(
                     modifier = Modifier
                         .heightIn(max = 400.dp)
@@ -375,7 +366,7 @@ fun GestionUsuariosScreen(
                         },
                         label = { Text("Nombre completo") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = modifierCampo
                     )
 
                     OutlinedTextField(
@@ -389,7 +380,7 @@ fun GestionUsuariosScreen(
                             keyboardType = KeyboardType.Email
                         ),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = modifierCampo
                     )
 
                     if (usuarioEditando == null) {
@@ -410,7 +401,7 @@ fun GestionUsuariosScreen(
                                 keyboardType = KeyboardType.Password
                             ),
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = modifierCampo
                         )
 
                         Text(
@@ -481,38 +472,12 @@ fun GestionUsuariosScreen(
 
                         val usuario = usuarioEditando
 
-                        val resultado = if (usuario == null) {
-
-                            viewModel.crearUsuario(
-                                nombre = nombre,
-                                correo = correo,
-                                contrasena = contrasena,
-                                rol = rolSeleccionado
-                            )
-
-                        } else {
-
-                            viewModel.editarUsuario(
-                                id = usuario.id,
-                                nombre = nombre,
-                                correo = correo
-                            )
-                        }
-
-                        if (resultado) {
-
-                            mensajeGeneral = if (usuario == null) {
-                                "Usuario creado correctamente."
-                            } else {
-                                "Usuario actualizado correctamente."
+                        viewModel.guardar(usuario?.id, nombre, correo, contrasena, rolSeleccionado) { error ->
+                            mensajeError = error
+                            if (error == null) {
+                                contrasena = ""
+                                mostrarFormulario = false
                             }
-
-                            mostrarFormulario = false
-
-                        } else {
-
-                            mensajeError =
-                                "Revisa los datos. El correo debe ser válido y único; para crear una cuenta, la contraseña debe tener al menos 8 caracteres."
                         }
                     }
                 ) {

@@ -1,12 +1,11 @@
-
 package com.example.gestionpsdm.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.gestionpsdm.repository.IngresosRoomRepository
+import com.example.gestionpsdm.repository.FinanzasRepository
 
 class IngresoViewModelFactory(
-    private val repository: IngresosRoomRepository
+    private val repository: FinanzasRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")

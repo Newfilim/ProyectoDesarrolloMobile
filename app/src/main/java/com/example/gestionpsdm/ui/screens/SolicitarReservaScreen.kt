@@ -47,19 +47,19 @@ import java.util.TimeZone
 fun SolicitarReservaScreen(
     viewModel: ReservaViewModel,
     modifier: Modifier = Modifier,
-    idUsuario: Int,
-    idEspacio: Int
+    idEspacio: String
 ) {
     val estado by viewModel.estado.collectAsState()
     val guardando by viewModel.guardando.collectAsState()
-    val ahora by viewModel.ahora.collectAsState()
+    val ahora = Date()
+    var revision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val context = LocalContext.current
 
     var fecha by rememberSaveable(idEspacio) { mutableStateOf<String?>(null) }
     var mostrarCalendario by rememberSaveable { mutableStateOf(false) }
     var mostrarConfirmacion by remember { mutableStateOf(false) }
 
-    LaunchedEffect(idEspacio, fecha) {
+    LaunchedEffect(idEspacio, fecha, revision) {
         viewModel.observarFecha(idEspacio, fecha)
     }
 
@@ -156,6 +156,9 @@ fun SolicitarReservaScreen(
                     Text("Horario de la reserva", style = MaterialTheme.typography.titleMedium)
                     if (estado.cargando || estado.fecha != fecha) {
                         Text("Consultando disponibilidad…")
+                    } else if (estado.error != null) {
+                        Text(estado.error.orEmpty())
+                        TextButton(onClick = { revision++ }) { Text("Reintentar consulta") }
                     } else {
                         if (estado.bloques.none { it.disponible }) {
                             Text("No hay horarios disponibles para esta fecha.")
@@ -237,7 +240,7 @@ fun SolicitarReservaScreen(
         Button(
             onClick = {
                 mostrarConfirmacion = false
-                viewModel.registrarReserva(idUsuario, idEspacio) { correcto, mensaje ->
+                viewModel.registrarReserva(idEspacio) { correcto, mensaje ->
                     mostrarConfirmacion = correcto
                     Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
                 }

@@ -8,6 +8,7 @@ import java.util.Locale
 
 object HorariosReserva {
     private fun formato(patron: String) = SimpleDateFormat(patron, Locale.ROOT).apply {
+        timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
         isLenient = false
     }
 
@@ -27,7 +28,7 @@ object HorariosReserva {
     }
 
     fun desplazarDia(instante: Date, dias: Int): Date {
-        val calendario = Calendar.getInstance()
+        val calendario = Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Santiago"))
         calendario.time = instante
         calendario.add(Calendar.DAY_OF_MONTH, dias)
         return calendario.time
@@ -40,7 +41,7 @@ object HorariosReserva {
 
     fun bloques(fechaOperativa: String): List<BloqueHorario> {
         val apertura = convertir(fechaOperativa, "08:00") ?: return emptyList()
-        val calendario = Calendar.getInstance()
+        val calendario = Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Santiago"))
         calendario.time = apertura
         val dia = calendario.get(Calendar.DAY_OF_WEEK)
         val cierre = if (dia == Calendar.FRIDAY || dia == Calendar.SATURDAY) 26 else 22

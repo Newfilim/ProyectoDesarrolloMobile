@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -29,22 +28,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.gestionpsdm.model.Espacio
 import com.example.gestionpsdm.model.EstadoReserva
-import com.example.gestionpsdm.repository.UsuariosDemoRepository
+import com.example.gestionpsdm.model.Reserva
 import com.example.gestionpsdm.viewmodel.GestionReservasViewModel
 
 @Composable
 fun GestionReservasScreen(
     viewModel: GestionReservasViewModel,
-    espacios: List<Espacio>,
+    reservas: List<Reserva>,
     modifier: Modifier = Modifier
 ) {
 
-    val reservas by viewModel.reservas.collectAsState()
-    val reservasPendientesDePago by viewModel.reservasPendientesDePago.collectAsState()
-    var rechazoPorImpago by remember { mutableStateOf<Int?>(null) }
+    var rechazoPorImpago by remember { mutableStateOf<String?>(null) }
 
     var idReservaConError by remember {
-        mutableStateOf<Int?>(null)
+        mutableStateOf<String?>(null)
     }
 
     val idPorRechazar = rechazoPorImpago
@@ -56,7 +53,7 @@ fun GestionReservasScreen(
             confirmButton = {
                 TextButton(onClick = {
                     rechazoPorImpago = null
-                    viewModel.cambiarEstado(idPorRechazar, EstadoReserva.RECHAZADA) { correcto ->
+                    viewModel.rechazarImpago(idPorRechazar) { correcto ->
                         idReservaConError = if (correcto) null else idPorRechazar
                     }
                 }) { Text("Rechazar reserva") }
@@ -103,13 +100,6 @@ fun GestionReservasScreen(
             items = reservas,
             key = { reserva -> reserva.id }
         ) { reserva ->
-            val usuario = UsuariosDemoRepository.obtenerUsuarios()
-                .find { it.id == reserva.idUsuario }
-
-            val espacio = espacios.find {
-                it.id == reserva.idEspacio
-            }
-
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -155,12 +145,12 @@ fun GestionReservasScreen(
 
                     // Información de la solicitud
                     Text(
-                        text = "Residente: ${usuario?.nombre ?: "Usuario no encontrado"}",
+                        text = "Residente: ${reserva.nombreUsuario}",
                         style = MaterialTheme.typography.bodyLarge
                     )
 
                     Text(
-                        text = "Espacio: ${espacio?.nombre ?: "Espacio no encontrado"}",
+                        text = "Espacio: ${reserva.nombreEspacio}",
                         style = MaterialTheme.typography.bodyLarge
                     )
 
@@ -239,7 +229,7 @@ fun GestionReservasScreen(
                     }
 
                     if (reserva.estado == EstadoReserva.APROBADA &&
-                        reserva.id in reservasPendientesDePago
+                        reserva.pago?.permiteEnvio() == true
                     ) {
                         OutlinedButton(
                             onClick = { rechazoPorImpago = reserva.id },
@@ -255,11 +245,7 @@ fun GestionReservasScreen(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.errorContainer
                         ) {
-                            val mensaje = if (reserva.estado == EstadoReserva.PENDIENTE) {
-                                "No se pudo actualizar la solicitud. Para aprobarla, comprueba que no haya otra reserva vigente superpuesta en el mismo espacio."
-                            } else {
-                                "No se pudo rechazar la reserva. Verifica su estado y el del pago."
-                            }
+                            val mensaje = "Consulta el resultado de la operación antes de reintentar."
                             Text(
                                 text = mensaje,
                                 modifier = Modifier.padding(16.dp),

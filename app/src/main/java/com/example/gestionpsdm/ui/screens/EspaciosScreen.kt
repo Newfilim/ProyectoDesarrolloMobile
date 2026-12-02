@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.Image
@@ -36,7 +35,7 @@ import com.example.gestionpsdm.viewmodel.PreferenciasViewModel
 
 @Composable
 fun EspaciosScreen(
-    onSolicitarReserva: (Int) -> Unit,
+    onSolicitarReserva: (String) -> Unit,
     espacios: List<Espacio>,
     preferenciasViewModel: PreferenciasViewModel,
     modifier: Modifier = Modifier
@@ -135,7 +134,7 @@ fun EspaciosScreen(
 
 @Composable
 fun TarjetaEspacio(
-    onSolicitarReserva: (Int) -> Unit,
+    onSolicitarReserva: (String) -> Unit,
     espacio: Espacio
 ) {
 

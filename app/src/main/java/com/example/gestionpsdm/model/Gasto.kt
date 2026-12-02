@@ -1,9 +1,9 @@
 package com.example.gestionpsdm.model
 
 data class Gasto(
-    val id: Int,
+    val id: String,
     val descripcion: String,
-    val monto: Int,
+    val monto: Long,
     val fecha: String,
     val categoria: CategoriaGasto
 ) {

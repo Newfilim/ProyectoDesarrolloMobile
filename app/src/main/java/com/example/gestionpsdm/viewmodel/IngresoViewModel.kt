@@ -1,10 +1,9 @@
-
 package com.example.gestionpsdm.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestionpsdm.model.Ingreso
-import com.example.gestionpsdm.repository.IngresosRoomRepository
+import com.example.gestionpsdm.repository.FinanzasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,27 +14,9 @@ import java.util.Date
 import java.util.Locale
 
 class IngresoViewModel(
-    private val repository: IngresosRoomRepository
-) : ViewModel() {
-
-    // Ingresos observados desde Room
-    val ingresos: StateFlow<List<Ingreso>> =
-        repository.obtenerIngresos().stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-    // Total actualizado cuando cambian los datos
-    val totalIngresos: StateFlow<Long> =
-        repository.obtenerTotalIngresos().stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = 0L
-        )
-
-    private val _registrando = MutableStateFlow(false)
-    val registrando: StateFlow<Boolean> = _registrando
+    private val repository: FinanzasRepository
+) : PantallaRemotaViewModel<List<Ingreso>>() {
+    override suspend fun leer() = repository.ingresos()
 
     fun registrarIngreso(
         descripcion: String,
@@ -44,18 +25,16 @@ class IngresoViewModel(
         onResultado: (String?) -> Unit
     ) {
 
-        if (_registrando.value) {
-            return
-        }
+
 
         // Validar descripción
-        if (descripcion.isBlank()) {
-            onResultado("La descripción es obligatoria.")
+        if (descripcion.trim().length !in 1..250) {
+            onResultado("Ingresa una descripción de 1 a 250 caracteres.")
             return
         }
 
         // Validar monto
-        val montoNumerico = monto.toIntOrNull()
+        val montoNumerico = monto.toLongOrNull()
 
         if (montoNumerico == null || montoNumerico <= 0) {
             onResultado("Ingresa un monto entero mayor que cero.")
@@ -75,6 +54,7 @@ class IngresoViewModel(
             Locale.forLanguageTag("es-CL")
         )
 
+        formato.timeZone = java.util.TimeZone.getTimeZone("America/Santiago")
         formato.isLenient = false
 
         val fechaIngresada = try {
@@ -93,30 +73,6 @@ class IngresoViewModel(
             return
         }
 
-        // Registrar en SQLite
-        _registrando.value = true
-
-        viewModelScope.launch {
-
-            try {
-                repository.agregarIngreso(
-                    descripcion = descripcion.trim(),
-                    monto = montoNumerico,
-                    fecha = fecha
-                )
-
-                // null significa registro exitoso
-                onResultado(null)
-
-            } catch (e: Exception) {
-
-                onResultado(
-                    "No se pudo guardar el ingreso. Inténtalo nuevamente."
-                )
-
-            } finally {
-                _registrando.value = false
-            }
-        }
+        modificar(onResultado) { repository.agregarIngreso(descripcion, montoNumerico, fecha) }
     }
 }

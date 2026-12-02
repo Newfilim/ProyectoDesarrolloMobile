@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.gestionpsdm.R
-import com.example.gestionpsdm.model.Usuario
 import com.example.gestionpsdm.ui.components.MensajeError
 import com.example.gestionpsdm.viewmodel.LoginViewModel
 import androidx.compose.material3.Surface
@@ -40,15 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    onInicioCorrecto: (Usuario) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
     val estado by viewModel.estado.collectAsState()
-
-    var mensajePrueba by remember {
-        mutableStateOf<String?>(null)
-    }
 
     var mostrarContrasena by remember {
         mutableStateOf(false)
@@ -149,20 +143,7 @@ fun LoginScreen(
         MensajeError(estado.errorGeneral)
 
         Button(
-            onClick = {
-
-                mensajePrueba = null
-
-                viewModel.iniciarSesionRemota { respuesta ->
-
-                    mensajePrueba =
-                        "Autenticación correcta\n" +
-                                "Nombre: ${respuesta.usuario.nombre}\n" +
-                                "Rol: ${respuesta.usuario.rol}\n" +
-                                "ID: ${respuesta.usuario.id}\n" +
-                                "Duración de sesión: ${respuesta.expiraEn} segundos"
-                }
-            },
+            onClick = viewModel::iniciarSesionRemota,
             enabled = !estado.cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -172,14 +153,6 @@ fun LoginScreen(
                 } else {
                     "Iniciar sesión"
                 }
-            )
-        }
-        mensajePrueba?.let { mensaje ->
-
-            Text(
-                text = mensaje,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
             )
         }
 

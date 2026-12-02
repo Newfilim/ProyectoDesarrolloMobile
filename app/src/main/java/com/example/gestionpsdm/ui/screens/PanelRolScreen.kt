@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +77,12 @@ fun PanelRolScreen(
                     descripcion = "Revisa las fotografías enviadas por residentes y confirma o rechaza los pagos.",
                     textoBoton = "Revisar comprobantes",
                     ruta = Screen.RevisarPagos.route
+                ),
+                OpcionPanel(
+                    nombre = "Informe financiero",
+                    descripcion = "Consulta los movimientos y el balance.",
+                    textoBoton = "Consultar informe",
+                    ruta = Screen.InformeFinanciero.route
                 ),
                 OpcionPanel(
                     nombre = "Registro de gastos",

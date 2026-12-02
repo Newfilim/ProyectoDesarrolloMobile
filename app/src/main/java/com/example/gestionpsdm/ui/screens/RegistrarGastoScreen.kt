@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +42,7 @@ import com.example.gestionpsdm.viewmodel.GastoViewModel
 @Composable
 fun RegistrarGastoScreen(
     viewModel: GastoViewModel,
+    gastos: List<com.example.gestionpsdm.model.Gasto>,
     modifier: Modifier = Modifier
 ) {
 
@@ -321,6 +321,9 @@ fun RegistrarGastoScreen(
             )
         }
         MensajeError(errorGuardado)
+        Text("Gastos registrados", style = MaterialTheme.typography.titleMedium)
+        val pesos = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-CL"))
+        for (gasto in gastos) Text("${gasto.fecha} · ${gasto.descripcion} · ${pesos.format(gasto.monto)}")
 
 
         // MENSAJE DE CONFIRMACION

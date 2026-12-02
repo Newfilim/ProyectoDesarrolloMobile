@@ -4,99 +4,63 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestionpsdm.model.ReservaFormularioUiState
 import com.example.gestionpsdm.repository.ReservasRoomRepository
-import com.example.gestionpsdm.utils.HorariosReserva
-import java.util.Date
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
+import com.example.gestionpsdm.remote.client.mensaje
+import com.example.gestionpsdm.utils.FechasApi
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.Date
 
-class ReservaViewModel(
-    private val repository: ReservasRoomRepository
-) : ViewModel() {
+class ReservaViewModel(private val repository: ReservasRoomRepository) : ViewModel() {
+    private val actual = MutableStateFlow(ReservaFormularioUiState())
+    val estado = actual.asStateFlow()
+    private val enviando = MutableStateFlow(false)
+    val guardando = enviando.asStateFlow()
+    private var consulta = 0
 
-    private val _estado = MutableStateFlow(ReservaFormularioUiState())
-    val estado: StateFlow<ReservaFormularioUiState> = _estado
-
-    private val _guardando = MutableStateFlow(false)
-    val guardando: StateFlow<Boolean> = _guardando
-
-    private val _ahora = MutableStateFlow(Date())
-    val ahora: StateFlow<Date> = _ahora
-
-    suspend fun observarFecha(idEspacio: Int, fecha: String?) {
-        _estado.value = ReservaFormularioUiState(fecha = fecha, cargando = fecha != null)
-
-        val reloj = flow {
-            while (true) {
-                val instante = Date()
-                _ahora.value = instante
-                emit(instante)
-                delay(60_000L - instante.time % 60_000L)
-            }
-        }
-
-        if (fecha == null) {
-            reloj.collect { }
-        } else {
-            repository.observarBloques(idEspacio, fecha, reloj).collect { bloques ->
-                val actualizado = _estado.value.copy(bloques = bloques, cargando = false)
-                _estado.value = if (actualizado.rangoDisponible) {
-                    actualizado
-                } else {
-                    actualizado.copy(seleccion = null)
-                }
-            }
+    suspend fun observarFecha(idEspacio: String, fecha: String?) {
+        val turno = ++consulta
+        actual.value = ReservaFormularioUiState(fecha = fecha, cargando = fecha != null)
+        if (fecha == null) return
+        try {
+            val bloques = repository.disponibilidad(idEspacio, FechasApi.aIso(fecha))
+            if (turno == consulta) actual.value = actual.value.copy(bloques = bloques, cargando = false)
+        } catch (e: Exception) {
+            val mensaje = e.mensaje()
+            if (turno == consulta) actual.value = actual.value.copy(cargando = false, error = mensaje)
         }
     }
 
     fun seleccionarBloque(indice: Int): Boolean {
-        val anterior = _estado.value
-        val actualizado = anterior.seleccionar(indice)
-        _estado.value = actualizado
-        return actualizado !== anterior
+        val anterior = actual.value
+        actual.value = anterior.seleccionar(indice)
+        return anterior !== actual.value
     }
 
-    fun limpiarSeleccion() {
-        _estado.value = _estado.value.copy(seleccion = null)
-    }
+    fun limpiarSeleccion() { actual.value = actual.value.copy(seleccion = null) }
 
-    fun registrarReserva(
-        idUsuario: Int,
-        idEspacio: Int,
-        onResultado: (Boolean, String) -> Unit
-    ) {
-        val datos = _estado.value
-        if (_guardando.value || !datos.rangoDisponible) return
+    fun registrarReserva(idEspacio: String, resultado: (Boolean, String) -> Unit) {
+        val datos = actual.value
         val rango = datos.seleccion ?: return
-        val inicio = datos.bloques[rango.first].inicio
-        val fin = datos.bloques[rango.last].fin
-        _guardando.value = true
-
+        val fecha = datos.fecha ?: return
+        if (enviando.value || !datos.rangoDisponible) return
+        val primero = datos.bloques[rango.first]
+        val inicio = primero.inicioUtc ?: return
+        val fin = datos.bloques[rango.last].finUtc ?: return
+        enviando.value = true
         viewModelScope.launch {
             try {
-                val registrado = repository.registrarReserva(
-                    idUsuario = idUsuario,
-                    idEspacio = idEspacio,
-                    fecha = HorariosReserva.fecha(inicio),
-                    horaInicio = HorariosReserva.hora(inicio),
-                    horaFin = HorariosReserva.hora(fin)
-                )
-                if (registrado) {
-                    limpiarSeleccion()
-                    onResultado(true, "Solicitud registrada correctamente")
-                } else {
-                    onResultado(false, "El horario o el espacio ya no está disponible.")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onResultado(false, "Error al guardar la reserva")
-            } finally {
-                _guardando.value = false
-            }
+                val error = try {
+                    if (!primero.inicio.after(Date())) "El bloque ya comenzó." else {
+                        repository.solicitar(idEspacio, fecha, inicio, fin)
+                        null
+                    }
+                } catch (e: Exception) { e.mensaje(escritura = true) }
+                val aviso = try {
+                    repository.propias().let { if (it.guardado != null) " Revisa Mis reservas al recuperar conexión." else "" }
+                } catch (e: Exception) { " Revisa Mis reservas. " + e.mensaje() }
+                if (actual.value.fecha == fecha) observarFecha(idEspacio, fecha)
+                resultado(error == null, (error ?: "Solicitud confirmada por el servidor.") + aviso)
+            } finally { enviando.value = false }
         }
     }
 }

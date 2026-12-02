@@ -4,7 +4,8 @@ data class ReservaFormularioUiState(
     val fecha: String? = null,
     val bloques: List<BloqueHorario> = emptyList(),
     val seleccion: IntRange? = null,
-    val cargando: Boolean = true
+    val cargando: Boolean = true,
+    val error: String? = null
 ) {
     val rangoDisponible: Boolean
         get() {

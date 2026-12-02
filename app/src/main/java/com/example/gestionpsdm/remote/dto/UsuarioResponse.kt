@@ -5,5 +5,5 @@ data class UsuarioResponse(
     val nombre: String,
     val correo: String,
     val rol: String,
-    val activo: Boolean
+    val activo: Boolean?
 )
