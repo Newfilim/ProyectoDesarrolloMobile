@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.Image
@@ -37,7 +36,7 @@ import com.example.gestionpsdm.model.Espacio
 @Composable
 fun GestionEspaciosScreen(
     espacios: List<Espacio>,
-    onCambiarEstado: (Int, Boolean) -> Unit,
+    onCambiarEstado: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
 

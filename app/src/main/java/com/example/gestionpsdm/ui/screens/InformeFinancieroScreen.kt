@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-import com.example.gestionpsdm.viewmodel.FinanzasViewModel
+import com.example.gestionpsdm.model.InformeFinanciero
+
 
 import java.text.NumberFormat
 import java.util.Locale
@@ -32,13 +32,13 @@ import com.example.gestionpsdm.ui.components.GraficoBalanceCircular
 
 @Composable
 fun InformeFinancieroScreen(
-    viewModel: FinanzasViewModel,
+    informe: InformeFinanciero,
     modifier: Modifier = Modifier
 ) {
 
-    val resumen by viewModel.resumen.collectAsState()
-    val gastosPorCategoria by viewModel.gastosPorCategoria.collectAsState()
-    val ingresosRegistrados by viewModel.ingresosRegistrados.collectAsState()
+    val resumen = informe.resumen
+    val gastosPorCategoria = informe.categorias
+    val ingresosRegistrados = informe.ingresos
 
     val totalIngresos = resumen.ingresos
     val totalGastos = resumen.gastos
@@ -86,15 +86,7 @@ fun InformeFinancieroScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (resumen.cargando) {
-
-            Text(
-                text = "Cargando información financiera...",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-        } else {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
             IndicadorFinanciero(
                 titulo = "Ingresos registrados",
@@ -160,6 +152,8 @@ fun InformeFinancieroScreen(
                 gastos = gastosPorCategoria
             )
 
+            Text("Gastos registrados", style = MaterialTheme.typography.titleLarge)
+            for (gasto in informe.gastos) Text("${gasto.fecha} · ${gasto.descripcion} · ${formatoPesos.format(gasto.monto)}")
             GraficoIngresos(
                 ingresos = ingresosRegistrados,
                 totalIngresos = totalIngresos

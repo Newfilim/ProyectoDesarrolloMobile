@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.gestionpsdm.R
-import com.example.gestionpsdm.model.Usuario
 import com.example.gestionpsdm.ui.components.MensajeError
 import com.example.gestionpsdm.viewmodel.LoginViewModel
 import androidx.compose.material3.Surface
@@ -40,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    onInicioCorrecto: (Usuario) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -81,6 +79,7 @@ fun LoginScreen(
 
         OutlinedTextField(
             value = estado.correo,
+            enabled = !estado.cargando,
             onValueChange = {
                 viewModel.actualizarCorreo(it)
             },
@@ -100,6 +99,7 @@ fun LoginScreen(
 
         OutlinedTextField(
             value = estado.contrasena,
+            enabled = !estado.cargando,
             onValueChange = {
                 viewModel.actualizarContrasena(it)
             },
@@ -143,16 +143,17 @@ fun LoginScreen(
         MensajeError(estado.errorGeneral)
 
         Button(
-            onClick = {
-                val usuario = viewModel.iniciarSesion()
-
-                if (usuario != null) {
-                    onInicioCorrecto(usuario)
-                }
-            },
+            onClick = viewModel::iniciarSesionRemota,
+            enabled = !estado.cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Iniciar sesión")
+            Text(
+                if (estado.cargando) {
+                    "Iniciando sesión..."
+                } else {
+                    "Iniciar sesión"
+                }
+            )
         }
 
         Text(

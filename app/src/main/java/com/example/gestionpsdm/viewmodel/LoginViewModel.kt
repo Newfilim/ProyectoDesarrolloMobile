@@ -1,19 +1,23 @@
-
 package com.example.gestionpsdm.viewmodel
 
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import com.example.gestionpsdm.model.LoginUiState
-import com.example.gestionpsdm.model.Usuario
-import com.example.gestionpsdm.repository.UsuariosDemoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.viewModelScope
+import com.example.gestionpsdm.repository.SesionRepository
+import com.example.gestionpsdm.remote.client.mensaje
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class LoginViewModel : ViewModel() {
 
     private val _estado = MutableStateFlow(LoginUiState())
 
     val estado: StateFlow<LoginUiState> = _estado
+
+    private var solicitudLogin: Job? = null
 
     fun actualizarCorreo(nuevoCorreo: String) {
         _estado.value = _estado.value.copy(
@@ -31,7 +35,7 @@ class LoginViewModel : ViewModel() {
         )
     }
 
-    fun iniciarSesion(): Usuario? {
+    private fun validarFormulario(): Boolean {
 
         val datos = _estado.value
 
@@ -57,21 +61,22 @@ class LoginViewModel : ViewModel() {
             errorGeneral = null
         )
 
-        if (errorCorreo != null || errorContrasena != null) {
-            return null
+        return errorCorreo == null && errorContrasena == null
+    }
+
+    fun iniciarSesionRemota() {
+        if (solicitudLogin?.isActive == true || !validarFormulario()) return
+        val datos = _estado.value
+        solicitudLogin = viewModelScope.launch {
+            _estado.value = datos.copy(cargando = true)
+            try {
+                SesionRepository.compartida.iniciar(datos.correo.trim(), datos.contrasena)
+                _estado.value = LoginUiState()
+            } catch (e: Exception) {
+                _estado.value = _estado.value.copy(errorGeneral = e.mensaje())
+            } finally {
+                _estado.value = _estado.value.copy(cargando = false)
+            }
         }
-
-        val usuario = UsuariosDemoRepository.iniciarSesion(
-            datos.correo,
-            datos.contrasena
-        )
-
-        if (usuario == null) {
-            _estado.value = _estado.value.copy(
-                errorGeneral = "Correo o contraseña incorrectos"
-            )
-        }
-
-        return usuario
     }
 }

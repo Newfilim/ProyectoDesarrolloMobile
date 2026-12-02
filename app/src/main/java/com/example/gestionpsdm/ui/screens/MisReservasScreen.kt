@@ -41,7 +41,8 @@ import com.example.gestionpsdm.model.EstadoReserva
 import com.example.gestionpsdm.utils.crearArchivoComprobante
 import com.example.gestionpsdm.utils.crearUriComprobante
 import com.example.gestionpsdm.viewmodel.ComprobantesViewModel
-import com.example.gestionpsdm.viewmodel.GestionReservasViewModel
+import com.example.gestionpsdm.ui.components.VisorComprobante
+import com.example.gestionpsdm.model.Reserva
 
 import java.io.File
 
@@ -49,24 +50,13 @@ import java.io.File
 @Composable
 fun MisReservasScreen(
     comprobantesViewModel: ComprobantesViewModel,
-    reservasViewModel: GestionReservasViewModel,
-    espacios: List<Espacio>,
-    idUsuario: Int,
+    reservas: List<Reserva>,
+    claveSesion: String,
     modifier: Modifier = Modifier
 ) {
 
-    // Mostrar solo las reservas del residente autenticado.
-    val todasLasReservas by reservasViewModel.reservas.collectAsState()
-
-    val reservas = todasLasReservas.filter {
-        it.idUsuario == idUsuario
-    }
-
-    val comprobantesPorReserva =
-        comprobantesViewModel.comprobantesPorReserva
-
-    var idReservaSeleccionada by remember {
-        mutableStateOf<Int?>(null)
+    var idReservaSeleccionada by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf<String?>(null)
     }
 
     // Seleccionar imagen desde la galería.
@@ -89,11 +79,11 @@ fun MisReservasScreen(
 
     val context = LocalContext.current
 
-    var uriPendiente by remember {
+    var uriPendiente by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf<Uri?>(null)
     }
 
-    var archivoPendiente by remember {
+    var archivoPendiente by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf<File?>(null)
     }
 
@@ -107,12 +97,10 @@ fun MisReservasScreen(
 
         if (exito && idReserva != null && imagen != null) {
 
-            comprobantesViewModel.guardarComprobante(
-                idReserva,
-                imagen
-            )
+            val archivo = archivoPendiente
+            comprobantesViewModel.guardarComprobante(idReserva, imagen) { archivo?.delete() }
 
-        } else if (!exito) {
+        } else {
 
             archivoPendiente?.delete()
         }
@@ -167,12 +155,7 @@ fun MisReservasScreen(
             key = { reserva -> reserva.id }
         ) { reserva ->
 
-            val espacio = espacios.find {
-                it.id == reserva.idEspacio
-            }
-
-            val nombreEspacio = espacio?.nombre
-                ?: "Espacio no encontrado"
+            val nombreEspacio = reserva.nombreEspacio
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -295,9 +278,7 @@ fun MisReservasScreen(
 
                     if (reserva.estado == EstadoReserva.APROBADA) {
 
-                        val estadoPago =
-                            comprobantesViewModel.estadosPorReserva[reserva.id]
-                                ?: EstadoPago.PENDIENTE
+                        val estadoPago = requireNotNull(reserva.pago).estado
 
                         Text(
                             text = "Estado del pago",
@@ -393,7 +374,9 @@ fun MisReservasScreen(
                                     onClick = {
 
                                         idReservaSeleccionada = reserva.id
-                                        selectorImagen.launch("image/*")
+                                        try { selectorImagen.launch("image/*") } catch (e: android.content.ActivityNotFoundException) {
+                                            android.widget.Toast.makeText(context, "Galería no disponible.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     },
 
                                     modifier = Modifier
@@ -415,7 +398,7 @@ fun MisReservasScreen(
                                         idReservaSeleccionada = reserva.id
 
                                         val archivo =
-                                            crearArchivoComprobante(context)
+                                            crearArchivoComprobante(context, claveSesion)
 
                                         archivoPendiente = archivo
 
@@ -426,7 +409,10 @@ fun MisReservasScreen(
 
                                         uriPendiente = uri
 
-                                        camaraCompleta.launch(uri)
+                                        try { camaraCompleta.launch(uri) } catch (e: RuntimeException) {
+                                            archivo.delete()
+                                            android.widget.Toast.makeText(context, "Cámara no disponible.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
                                     },
 
                                     modifier = Modifier
@@ -444,40 +430,8 @@ fun MisReservasScreen(
                             }
                         }
 
-                        // COMPROBANTE ADJUNTO
-
-                        val imagenReserva =
-                            comprobantesPorReserva[reserva.id]
-
-                        if (imagenReserva != null) {
-
-                            Text(
-                                text = "Comprobante adjuntado",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color =
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-
-                                AsyncImage(
-                                    model = imagenReserva,
-
-                                    contentDescription =
-                                        "Comprobante adjuntado para la reserva ${reserva.id}",
-
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(300.dp)
-                                        .padding(8.dp),
-
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
                     }
+                    reserva.pago?.let { VisorComprobante(it, comprobantesViewModel) }
                 }
             }
         }

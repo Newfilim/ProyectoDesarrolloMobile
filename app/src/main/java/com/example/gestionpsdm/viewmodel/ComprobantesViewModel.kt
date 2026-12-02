@@ -1,62 +1,20 @@
 package com.example.gestionpsdm.viewmodel
 
 import android.net.Uri
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.example.gestionpsdm.model.EstadoPago
-import com.example.gestionpsdm.repository.PagosRoomRepository
-import kotlinx.coroutines.launch
+import com.example.gestionpsdm.model.*
+import com.example.gestionpsdm.repository.*
 
 class ComprobantesViewModel(
-    private val repository: PagosRoomRepository
-) : ViewModel() {
+    private val pagos: PagosRoomRepository,
+    private val reservas: ReservasRoomRepository,
+    private val rol: RolUsuario
+) : PantallaRemotaViewModel<List<Reserva>>() {
+    override suspend fun leer() = if (rol == RolUsuario.TESORERIA) pagos.pagos() else reservas.propias()
+    fun guardarComprobante(id: String, uri: Uri, terminado: () -> Unit = {}) =
+        modificar({ terminado() }) { pagos.subir(id, uri) }
 
-    val comprobantesPorReserva = mutableStateMapOf<Int, Uri>()
-    val estadosPorReserva = mutableStateMapOf<Int, EstadoPago>()
+    fun actualizarEstadoPago(id: String, estado: EstadoPago, resultado: (String?) -> Unit = {}) =
+        modificar(resultado) { pagos.revisar(id, estado) }
 
-    init {
-        viewModelScope.launch {
-            repository.obtenerTodos().collect { pagos ->
-                comprobantesPorReserva.clear()
-                estadosPorReserva.clear()
-                for (pago in pagos) {
-                    estadosPorReserva[pago.idReserva] = EstadoPago.valueOf(pago.estado)
-                    if (!pago.comprobante.isNullOrBlank()) {
-                        comprobantesPorReserva[pago.idReserva] = Uri.parse(pago.comprobante)
-                    }
-                }
-            }
-        }
-    }
-
-    fun guardarComprobante(
-        idReserva: Int,
-        imagen: Uri,
-        onResultado: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val resultado = try {
-                repository.guardarComprobante(idReserva, imagen)
-            } catch (e: Exception) {
-                false
-            }
-            onResultado(resultado)
-        }
-    }
-
-    fun actualizarEstadoPago(
-        idReserva: Int,
-        nuevoEstado: EstadoPago,
-        onResultado: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val resultado = try {
-                repository.revisarComprobante(idReserva, nuevoEstado)
-            } catch (e: Exception) {
-                false
-            }
-            onResultado(resultado)
-        }
-    }
+    suspend fun descargar(pago: Pago) = pagos.descargar(pago)
 }

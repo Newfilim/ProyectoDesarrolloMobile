@@ -1,7 +1,7 @@
 package com.example.gestionpsdm.model
 
 data class Usuario(
-    val id: Int,
+    val id: String,
     val nombre: String,
     val correo: String,
     val rol: RolUsuario,

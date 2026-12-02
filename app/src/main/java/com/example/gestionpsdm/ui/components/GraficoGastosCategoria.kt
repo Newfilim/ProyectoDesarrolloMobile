@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.components
 
 import androidx.compose.foundation.background
@@ -20,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.gestionpsdm.data.local.GastoPorCategoria
+import com.example.gestionpsdm.model.GastoPorCategoria
 import com.example.gestionpsdm.model.CategoriaGasto
 import java.text.NumberFormat
 import java.util.Locale

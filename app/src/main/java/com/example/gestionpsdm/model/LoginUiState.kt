@@ -5,5 +5,6 @@ data class LoginUiState(
     val contrasena: String = "",
     val errorCorreo: String? = null,
     val errorContrasena: String? = null,
-    val errorGeneral: String? = null
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false
 )

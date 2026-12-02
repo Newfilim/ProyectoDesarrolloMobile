@@ -1,8 +1,8 @@
 package com.example.gestionpsdm.model
 
 data class Ingreso(
-    val id: Int,
+    val id: String,
     val descripcion: String,
-    val monto: Int,
+    val monto: Long,
     val fecha: String
 )

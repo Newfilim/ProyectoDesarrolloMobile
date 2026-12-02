@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -21,18 +20,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-import com.example.gestionpsdm.viewmodel.FinanzasViewModel
+import com.example.gestionpsdm.model.InformeFinanciero
+import com.example.gestionpsdm.ui.components.GraficoBalanceCircular
 
 import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
 fun FinanzasScreen(
-    viewModel: FinanzasViewModel,
+    informe: InformeFinanciero,
     modifier: Modifier = Modifier
 ) {
 
-    val resumen by viewModel.resumen.collectAsState()
+    val resumen = informe.resumen
 
     val totalIngresos = resumen.ingresos
     val totalGastos = resumen.gastos
@@ -69,16 +69,9 @@ fun FinanzasScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (resumen.cargando) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
-            Text(
-                text = "Cargando información financiera...",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-        } else {
-
+            GraficoBalanceCircular(ingresos = totalIngresos, gastos = totalGastos)
             TarjetaFinanzas(
                 titulo = "Ingresos registrados",
                 monto = "\$${formatoPesos.format(totalIngresos)}",

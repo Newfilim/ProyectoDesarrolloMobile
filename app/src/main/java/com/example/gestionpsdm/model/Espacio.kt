@@ -1,7 +1,7 @@
 package com.example.gestionpsdm.model
 
 data class Espacio(
-    val id: Int,
+    val id: String,
     val nombre: String,
     val capacidadMaxima: Int,
     val habilitado: Boolean

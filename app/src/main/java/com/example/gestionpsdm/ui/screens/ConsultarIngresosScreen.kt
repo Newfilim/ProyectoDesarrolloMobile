@@ -1,4 +1,3 @@
-
 package com.example.gestionpsdm.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 @Composable
 fun ConsultarIngresosScreen(
     viewModel: IngresoViewModel,
+    ingresos: List<com.example.gestionpsdm.model.Ingreso>,
     modifier: Modifier = Modifier
 ) {
 
@@ -64,9 +64,9 @@ fun ConsultarIngresosScreen(
         mutableStateOf(false)
     }
 
-    val ingresos by viewModel.ingresos.collectAsState()
-    val totalIngresos by viewModel.totalIngresos.collectAsState()
-    val registrando by viewModel.registrando.collectAsState()
+    val totalIngresos = ingresos.sumOf { it.monto }
+    val remoto by viewModel.pantalla.collectAsState()
+    val registrando = remoto.ocupado || remoto.guardado != null
 
     // Formato de números para Chile: 25000 -> 25.000
     val formatoPesos = NumberFormat.getIntegerInstance(
