@@ -1,61 +1,84 @@
-# Resultados de pruebas del backend
+# Resultados de pruebas
 
-## Entorno
+## Validación local confirmada por el usuario
 
-- Rama `feature/backend`, origen `Newfilim/ProyectoDesarrolloMobile`. El árbol estaba limpio al comenzar.
-- Java 21.0.10, Maven 3.9.15 mediante Maven Wrapper 3.3.4 y mongosh 2.14.2.
-- La instancia instalada en Windows respondía como MongoDB 9.0.8 standalone en 27017. Windows bloqueó el arranque manual de ese ejecutable. Se dejó intacta y se ejecutó MongoDB Community 9.0.8 en WSL Ubuntu 24.04, con puerto 27187, directorio temporal y replica set de un nodo `rs0`.
-- Las pruebas de integración crean bases `zaror_test_<sufijo>` y un directorio temporal de comprobantes. El servidor de pruebas se configuró para inyectar fallos en comandos seleccionados mediante `enableTestCommands`. Ninguna prueba modifica `zaror_db` ni bases de otros proyectos.
+### Prueba automatizada
 
-## Comandos
+| Comando | Resultado | Identificador de ejecución |
+|---|---|---|
+| `verificar.ps1 A3` | PASS. 133 respuestas HTTP verificadas | `823db30fc97f4b358e65c2b14fd1640f` |
 
-Desde `backend/`, con el replica set de pruebas iniciado y primario:
+### Pruebas manuales
 
-```powershell
-$env:ZAROR_TEST_MONGO_URI = 'mongodb://127.0.0.1:27187/zaror_test?replicaSet=rs0'
-$env:ZAROR_TEST_FAILPOINTS = 'true'
-.\mvnw.cmd -B -ntp clean verify
-```
+El usuario confirmó el arranque correcto de `auth-service` en 8080, `usuarios-service` en 8081, `reservas-service` en 8082 y `finanzas-service` en 8083.
 
-Sin esas variables, `clean verify` compila y ejecuta las pruebas unitarias. Las pruebas con la instancia real de MongoDB se omiten. Los reportes se generan bajo `target/surefire-reports`.
+| Fase | Alcance | Resultado |
+|---|---|---|
+| 1 | Autenticación, autorización y comunicación entre microservicios | Aprobada |
+| 2 | Gestión y persistencia de usuarios, incluido el reinicio de los servicios | Aprobada |
+| 3 | Espacios, calendario, disponibilidad y reservas | Aprobada |
+| 4 | Pagos, comprobantes y rechazo por impago | Aprobada |
+| 5 | Ingresos, gastos, balances, agrupaciones y permisos | Aprobada |
 
-## Resultados
+### Incidente de inicialización resuelto
 
-La compilación Java 21 y el empaquetado del JAR Spring Boot se completaron. Pasaron 4 pruebas JUnit, sin fallos, errores ni omisiones en la ejecución con MongoDB.
+Una contraseña de semilla inválida impidió inicializar `usuarios-service`. El usuario confirmó que el incidente se resolvió mediante `ZAROR_RECUPERAR_USUARIOS`.
 
-| Verificación | Evidencia |
-| --- | --- |
-| Horario | Dos pruebas unitarias cubren días ordinarios, turnos de viernes y sábado, cambios de hora, límites exactos y duración real de bloques. |
-| Inicio y persistencia | La prueba de integración verifica seis colecciones, datos dev, reinicio con cuentas editadas, ID estable, reservas persistentes y los 29 métodos de OpenAPI por HTTP en Tomcat. Otra prueba arranca sin perfil dev, comprueba que no hay datos semilla y que los totales y categorías parten vacíos. |
-| Seguridad | MockMvc con JWT firmado, firma incorrecta, expiración, emisor o audiencia incorrectos, ausencia de token, credenciales incorrectas, propiedad de recurso, cuenta deshabilitada y permisos de los cuatro perfiles. Dos solicitudes simultáneas para deshabilitar administradores dejan un administrador activo. |
-| Reservas | Dos solicitudes concurrentes con rangos parcialmente superpuestos producen 201 y 409. Se verifica el índice único en MongoDB y que solo queden la reserva ganadora y sus tres bloqueos. También se comprueban rangos adyacentes, otro espacio, turno nocturno, datos manipulados y carrera con deshabilitación del espacio. |
-| Transacciones | Un fallo inyectado por MongoDB al eliminar los bloqueos de una reserva aprobada devuelve 503. La reserva conserva su estado, el pago y los tres bloqueos. Al repetir sin el fallo, la operación libera los horarios. |
-| Comprobantes | MockMvc cubre carga y reenvío PNG/JPEG, contenido inválido, tamaño, archivo vacío, nombre con ruta, autorización, carreras de revisión e impago. Un fallo inyectado al actualizar la referencia conserva el comprobante anterior y retira el nuevo. |
-| Finanzas | Se comprobaron los totales iniciales 300000, 160000 y 140000, el orden de categorías, montos inválidos, saldos en cero y negativos. Confirmar un comprobante deja igual la cantidad de ingresos. |
-| Alcance del repositorio | La revisión de Git muestra cambios únicamente en `backend/`, con Android y la documentación existente intactos. |
+## Refactorización por capas
 
-### Prueba HTTP del JAR
+Verificación del 1 de diciembre de 2026 en Windows, con Java 21.0.10, Maven Wrapper 3.9.15 y MongoDB `rs0` como primario escribible. Se usaron bases de ensayo con prefijo `zaror_test_*` y puertos dinámicos.
 
-Se ejecutó `java -jar target/backend-1.0.0.jar` en 127.0.0.1:8080 con una base de pruebas nueva. Se comprobó OpenAPI, inicio de sesión en tres perfiles, balance inicial, disponibilidad, registro de reserva, aprobación, subida multipart PNG sobre Tomcat y confirmación por Tesorería. Volver a consultar el balance devolvió el valor inicial de 140000.
+| Verificación | Resultado de esta ejecución |
+|---|---|
+| `mvnw.cmd -B -ntp clean verify` | PASS. Cuatro JAR ejecutables y ocho pruebas unitarias, con cero fallos, errores u omitidas |
+| `verificar.ps1 A3` en Windows PowerShell 5.1 | PASS. 133 respuestas HTTP verificadas. Ejecución `0476291bb82647f8aca11838b2fa2d49` |
+| Arranque y Swagger UI | PASS. Los cuatro servicios arrancaron y `/swagger-ui/index.html` devolvió HTTP 200 en cada uno |
+| Comparación de OpenAPI | PASS. Coinciden las 29 operaciones, sus parámetros, esquemas, respuestas y seguridad documentada. Las URL de servidor se excluyeron por usar puertos dinámicos |
+| Integridad del ZIP de Android | PASS. El SHA-256 coincide con el calculado antes de la refactorización |
 
-### Escenarios sin ejecución
+Los informes unitarios están en `target/surefire-reports/` de cada módulo y el registro de compilación en `run/refactor-maven.log`. Las especificaciones comparadas se obtuvieron directamente de los JAR anteriores y posteriores durante este encargo y quedaron en `run/openapi-7d9fc54bd4864985938a391e4f464d2e/`. La suite A3 volvió a ejecutar las comprobaciones de autenticación, permisos, persistencia, concurrencia, transacciones y respuestas HTTP.
 
-Se inyectaron errores de comandos con respuesta conocida. Quedan sin reproducir una pérdida de red durante el commit y una caída simultánea de MongoDB y el filesystem. Android se usó como referencia de lectura. En esta etapa no se realizan pruebas del cliente contra la API.
+## Implementación inicial (histórico)
 
-## Incidencias corregidas durante la verificación
+**Fecha local:** 1 de diciembre de 2026, America/Santiago.
 
-- Se ajustó el auxiliar MockMvc al tipo genérico compartido para pruebas JSON y multipart de Spring MVC 7.
-- Se sustituyó una opción de deserialización que Jackson 3 ya no reconoce por una configuración explícita de coerciones.
-- Se ajustó el reloj fijo para que el primer bloque del escenario de disponibilidad ya hubiese empezado y el segundo permaneciera disponible.
+**Entorno:** Windows 11, Java Oracle 21.0.10, Maven Wrapper 3.9.15, Spring Boot 4.0.10, MongoDB 9.0.8, PowerShell 7.6.9 y Windows PowerShell 5.1.26100.9818.
 
-## Revisión de mantenibilidad
+## Verificaciones completadas
 
-- Se sustituyó el acceso compartido a MongoDB por repositorios de usuarios, espacios, reservas, bloqueos, ingresos y gastos. El repositorio de totales reúne las agregaciones que consultan movimientos. Autenticación, usuarios y espacios tienen servicios separados. Se conservaron el lock compartido, los filtros de actualización y los límites de las transacciones.
-- Se mantuvieron las comprobaciones existentes y se repartieron en escenarios de autenticación y usuarios, reservas y pagos, y finanzas y reinicio. Cada prueba de integración carga un contexto con una base de sufijo único y un directorio temporal de archivos.
-- Se añadieron escenarios para recuperar colecciones vacías tras una interrupción o un arranque sin perfil dev. Una base con documentos rechaza la recuperación explícita y conserva los registros previos. La [guía local](CONFIGURACION_LOCAL.md#recuperar-la-semilla-de-desarrollo) describe el indicador de recuperación y cuándo usarlo.
-- La prueba unitaria del registro de errores comprueba que el evento contenga la operación, el tipo y el código de MongoDB, sin incluir los mensajes de excepción ni adjuntar la traza completa.
-- Spring Data no combinó de forma automática los dos límites de la consulta derivada de disponibilidad sobre `inicio`. Se definió una consulta explícita con los dos operadores sobre el mismo campo y se mantuvo el intervalo original.
+| Comando / etapa | Resultado |
+|---|---|
+| `mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval 'db.hello()'` | PASS. `rs0`, primario escribible |
+| `mvnw.cmd -B -ntp verify` | PASS. 8 pruebas JUnit, 0 fallos, 0 errores, 0 omitidas. Cuatro JAR reempaquetados |
+| `verificar.ps1 A1` | PASS. 20 respuestas HTTP en la ejecución `03035a3b4a2e42ea8504ff6dbd6043fa` |
+| `verificar.ps1 A2` | PASS. 74 respuestas HTTP en `13e9bbc5e1284160acaba7652a0cefd6` |
+| `verificar.ps1 A3` (primera ejecución completa) | PASS. 95 respuestas HTTP en `75c89b05831c4926bf2b7994c0f14c2e` |
+| `verificar.ps1 A3` (verificación final, Windows PowerShell 5.1) | PASS. 132 respuestas HTTP en `13b3d1e655104016a088637a2c187a7a` |
+| `arrancar.ps1` en Windows PowerShell 5.1 | PASS. Swagger UI devolvió HTTP 200 en los cuatro puertos estándar y Enter cerró los procesos del ensayo |
+| Inventario BSON en bases de prueba | PASS. Índice único de bloques, referencias ObjectId, instantes BSON Date, fechas contables String y montos Int64 |
+| `Get-FileHash` del ZIP Android | PASS. SHA-256 inicial y final coinciden |
 
-El 27/11/2026 se ejecutó de nuevo `mvnw.cmd clean verify` con MongoDB Community 9.0.8 en un replica set `rs0` nuevo y aislado en WSL (puerto 27187), con `ZAROR_TEST_FAILPOINTS=true`. El resultado fue **3 pruebas unitarias y 6 de integración aprobadas**, sin fallos, errores ni omisiones.
+JUnit comprueba la validación de nombre, correo y contraseña, y la firma, el emisor, la audiencia y la expiración de JWT. Cubre además el calendario ordinario y nocturno, un cambio de hora, el reloj inyectado y la validación de monto, descripción y fecha contable. Surefire genera evidencia en cada `target/surefire-reports/`.
 
-Se volvieron a ejecutar las carreras de reservas, deshabilitación de espacios y administradores, revisión de pagos e impago. La reserva perdedora quedó sin documentos parciales y el fallo inyectado al borrar bloqueos conservó tanto la reserva aprobada como el pago y los tres bloqueos. También se volvió a comprobar que un fallo de MongoDB durante un reenvío conserva el comprobante anterior. Git confirmó que el trabajo se limitó a `backend/`.
+Las pruebas HTTP arrancan JAR independientes en puertos dinámicos y usan MongoDB real, con bases `zaror_test_*` y registros aislados por identificador en `run/`. A1 comprueba cuatro roles, credenciales incorrectas, token inválido, acceso interno prohibido, duplicados, último administrador, persistencia y deshabilitación de cuenta, y respuesta 503 ante la detención de usuarios-service. A2 añade disponibilidad, reservas adyacentes y superpuestas, concurrencia, rollback por colisión parcial, persistencia, rechazo, impago, propiedad, multipart real, descarga protegida y estados de pago. A3 añade permisos, valores iniciales, altas manuales, entradas inválidas y balance negativo persistido. OpenAPI respondió con 2, 5, 16 y 6 operaciones.
+
+La ejecución final incluye A1 y A2. Comprueba duplicados y protección del último administrador concurrentes, el índice único de bloques y ausencia de bloqueos huérfanos. Induce un fallo de actualización de comprobante y confirma que el anterior sigue disponible y el nuevo se retira. Induce un fallo de impago y confirma que el estado y los bloques se conservan. También comprueba las carreras de subida e impago y de registro y deshabilitación de espacio. El impago posterior al rechazo de Tesorería conserva el comprobante histórico.
+
+En finanzas, la ejecución final comprueba base vacía, recuperación explícita, persistencia y rechazo de un total fuera de Int64. Compara los 29 métodos, rutas y estados de éxito de OpenAPI con el contrato y examina los registros de procesos del ensayo en busca de los secretos efímeros y hashes BCrypt. Las bases y registros de ensayo se conservan como evidencia.
+
+## Incidencias resueltas
+
+- `mongosh` devolvió inicialmente `EACCES` bajo el aislamiento de red y después `ECONNREFUSED` con red autorizada. Se arrancó el `mongod` existente apuntando al directorio configurado y se verificó su estado primario.
+- El primer arranque de Spring falló al vincular una propiedad de enums de Jackson. Se actualizó a `spring.jackson.datatype.enum.fail-on-numbers-for-enums`.
+- MongoDB devolvió 263 al usar `listCollections` dentro de la transacción de arranque. El inventario de colecciones ahora se realiza fuera de la transacción.
+- Un ensayo multipart del script desempaquetó el objeto de contenido de .NET como una colección, y envió una petición que respondió 415. Se corrigió la devolución del objeto y se repitió el ensayo con éxito.
+
+- En Windows PowerShell 5.1 el tratamiento de arrays JSON y el acceso a registros aún abiertos requerían ajustes en el verificador. Se hizo explícita la enumeración de JSON y se cierran los procesos antes de examinar sus registros. El verificador restaura el entorno previo al terminar.
+
+## Escenarios sin inyección de fallo
+
+El rechazo confirmado de una escritura se induce con un validador temporal en la colección de la base aislada. No se forzó una pérdida real de conexión durante el commit ni se provocó una elección de primario, porque `rs0` usa la instancia de datos existente y una interrupción afectaría a toda la instancia. El comportamiento ante commit incierto y archivo huérfano queda documentado en la arquitectura.
+
+## Verificación manual
+
+El recorrido por la interfaz gráfica de Swagger es una aceptación opcional descrita en el checklist. Las pruebas automatizadas consultan los documentos OpenAPI directamente por HTTP.

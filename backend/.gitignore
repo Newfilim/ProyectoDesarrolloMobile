@@ -1,3 +1,10 @@
-/target/
-/.local/
+target/
+*.log
 .env
+comprobantes/
+run/
+.maven-repository/
+.mvn-cache/
+
+.env.*
+datos/

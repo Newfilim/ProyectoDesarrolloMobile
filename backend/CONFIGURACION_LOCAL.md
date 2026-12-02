@@ -1,66 +1,48 @@
 # Configuración local en Windows
 
-Requiere Java 21, MongoDB con soporte de transacciones y `mongosh`. El Maven Wrapper descarga Maven 3.9.15. Comprueba el entorno con `java -version`, `mongod --version` y `mongosh --version`. Si mongod está fuera de PATH, usa la ruta completa del binario instalado.
-
-## Replica set
-
-Desde `backend/` usa un directorio privado y nuevo. El ejemplo utiliza 27187 para evitar interferir con instalaciones existentes. Mantén esta consola abierta.
+Requisitos: JDK 21, PowerShell 5.1 o posterior, y MongoDB en el replica set existente. Maven Wrapper descarga su distribución oficial la primera vez. Abre PowerShell en `backend/`.
 
 ```powershell
-$datos = Join-Path (Get-Location).Path '.local/mongo-rs0'
-New-Item -ItemType Directory -Path $datos -Force | Out-Null
-mongod --dbpath "$datos" --port 27187 --bind_ip 127.0.0.1 --replSet rs0
+java -version
+.\mvnw.cmd -v
+mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval 'db.hello()'
+Get-NetTCPConnection -State Listen | Where-Object LocalPort -In 8080,8081,8082,8083
 ```
 
-En otra consola, ejecuta `rs.initiate` una sola vez para ese directorio de datos. Espera a que `isWritablePrimary` sea `true`.
+Comprueba `setName: rs0` e `isWritablePrimary: true`. Si MongoDB está detenido, inicia en otra terminal la instancia existente. Conserva el directorio, replica set y puerto configurados.
 
 ```powershell
-mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval 'rs.initiate({_id:''rs0'',members:[{_id:0,host:''127.0.0.1:27187''}]})'
-mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval 'printjson(db.hello())'
+& 'C:\Program Files\MongoDB\Server\9.0\bin\mongod.exe' --port 27187 --bind_ip 127.0.0.1 --replSet rs0 --dbpath "$env:USERPROFILE\zaror\mongodb-data"
 ```
 
-El puerto 27017 también sirve si está libre o ya pertenece a tu replica set de Zaror. Usa el mismo puerto en la URI y en el miembro del replica set. No reconfigures ni detengas una instancia de otro proyecto. Si Windows bloquea el binario, pide habilitar la instalación o usa un replica set local autorizado.
+Si el monolito ocupa 8080, detenlo con su propio procedimiento antes de iniciar auth-service. Mantén el servicio de MongoDB de 27017 operativo.
 
-## Variables y arranque
-
-Desde `backend/` define valores de sesión en PowerShell. Conserva la clave generada en un almacén privado si quieres mantener tokens entre reinicios. Usa un directorio de comprobantes con permisos de lectura/escritura exclusivos de tu usuario.
+## Primera puesta en marcha
 
 ```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
 $env:SPRING_PROFILES_ACTIVE = 'dev'
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27187/zaror_db?replicaSet=rs0'
-$env:UPLOAD_DIR = Join-Path (Get-Location).Path '.local/comprobantes'
-$clave = New-Object byte[] 32
-$generador = [Security.Cryptography.RandomNumberGenerator]::Create()
-try { $generador.GetBytes($clave) } finally { $generador.Dispose() }
-$env:JWT_SECRET = [Convert]::ToBase64String($clave)
-$entrada = Read-Host 'Contraseña de las cuentas de desarrollo' -AsSecureString
-$env:ZAROR_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $entrada).Password
-.\mvnw.cmd spring-boot:run
+$env:UPLOAD_DIR = Join-Path $env:LOCALAPPDATA 'Zaror\comprobantes'
+.\mvnw.cmd verify
+.\arrancar.ps1
 ```
 
-El valor de `ZAROR_DEMO_PASSWORD` debe tener al menos 8 caracteres y hasta 72 bytes UTF-8. Se usa al inicializar una base nueva en `dev`. Los reinicios preservan las cuentas y sus hashes. Sin `dev`, Swagger y la semilla quedan desactivados. El servidor escucha en 127.0.0.1:8080. [Swagger](http://127.0.0.1:8080/swagger-ui/index.html) y [OpenAPI](http://127.0.0.1:8080/v3/api-docs).
+Configura la ruta JDK y usa un directorio privado fuera del repositorio y de OneDrive para los comprobantes. `arrancar.ps1` genera claves aleatorias si faltan, conserva ambas variables si ya existen y pide la contraseña de semilla con entrada oculta. Usa al menos ocho caracteres y hasta 72 bytes UTF-8. Mantén claves en la misma sesión entre reinicios para conservar JWT vigentes. Si administras secretos externamente, proporciona `JWT_SECRET` e `INTERNAL_SERVICE_SECRET` distintos, de al menos 32 bytes y 32 caracteres respectivamente. Las claves generadas por el script tienen 48 bytes de entropía. `configuracion.env.example` enumera las variables.
 
-## Recuperar la semilla de desarrollo
-
-Si un arranque anterior creó las colecciones y se interrumpió antes de insertar datos, o si la base se creó inicialmente sin `dev`, Zaror puede encontrar colecciones vacías. Como ese estado también es compatible con un vaciado intencional, el arranque normal conserva la base vacía. Si confirmas que es una base de desarrollo que debe recibir los ejemplos, detén otras instancias de Zaror, comprueba que `MONGODB_URI` apunta a esa base y ejecuta una vez con `dev`, `ZAROR_DEMO_PASSWORD` y el indicador temporal.
+El script arranca usuarios antes de sus consumidores. Pulsa Enter para detener solo los procesos iniciados por esa invocación. También puedes iniciar cada JAR en una terminal con las mismas variables disponibles y detenerlo con Ctrl+C. Ejemplo para usuarios:
 
 ```powershell
-$env:ZAROR_INICIALIZAR_BASE_VACIA = 'true'
-try { .\mvnw.cmd spring-boot:run }
-finally { Remove-Item Env:ZAROR_INICIALIZAR_BASE_VACIA -ErrorAction SilentlyContinue }
+java -jar .\usuarios-service\target\usuarios-service-1.0.0.jar
 ```
 
-Zaror se niega a recuperar la semilla si encuentra documentos o colecciones ajenas al modelo. Para una base con datos parciales, revisa una copia confiable o usa una base de desarrollo separada. No borres las colecciones para forzar la semilla. El indicador debe quedar desactivado para los arranques siguientes.
+Usa los JAR equivalentes en `auth-service`, `reservas-service` y `finanzas-service`. Swagger de cada JAR en perfil dev se puede abrir desde su puerto en `/swagger-ui/index.html`. Los servicios escuchan en 127.0.0.1 por defecto.
 
-El registro de diagnósticos indica la operación, el tipo de excepción, su origen en código y, si está disponible, el código de MongoDB. Las respuestas HTTP conservan los mensajes públicos. Mantén los logs de los drivers en su nivel estándar para evitar trazas de documentos y consultas.
+## Semilla y recuperación
+
+Una base nueva recibe datos demo en `dev`. Las cuentas son `residente@zaror.cl`, `admin@zaror.cl`, `tesoreria@zaror.cl` y `directiva@zaror.cl`, con la contraseña externa de la primera siembra. Editar una cuenta y reiniciar conserva sus datos.
+
+Si un arranque incompleto dejó colecciones vacías, confirma la URI y que todas las colecciones de esa base estén vacías. Activa únicamente `ZAROR_RECUPERAR_USUARIOS=true`, `ZAROR_RECUPERAR_RESERVAS=true` o `ZAROR_RECUPERAR_FINANZAS=true`, según corresponda, inicia la aplicación en dev y retira la variable tras el éxito. Si existen datos, la recuperación falla sin sobrescribir documentos. Revisa cualquier semilla parcial manualmente. Las bases de aplicación son `zaror_usuarios_db`, `zaror_reservas_db` y `zaror_finanzas_db`.
 
 ## Pruebas
 
-```powershell
-$env:ZAROR_TEST_MONGO_URI = 'mongodb://127.0.0.1:27187/zaror_test?replicaSet=rs0'
-.\mvnw.cmd clean verify
-```
-
-La suite usa una base nueva con prefijo `zaror_test_` y un directorio temporal para comprobantes. Sin la variable se ejecutan las pruebas unitarias y se omite la suite con MongoDB. Los nombres ajenos a Zaror quedan excluidos de la inicialización. Si MongoDB no conecta, verifica el puerto, el nombre del replica set y que el miembro sea primario. Si falla un índice único, revisa por separado cualquier dato duplicado previo. El arranque no borra datos ni índices.
-
-Para incluir las pruebas de fallo controlado, inicia un replica set exclusivo para pruebas con `--setParameter enableTestCommands=1` y define `$env:ZAROR_TEST_FAILPOINTS = 'true'` antes de ejecutar Maven. Las pruebas activan y desactivan el fallo en ese servidor. Usa esta opción únicamente con un nodo aislado.
+Después de compilar, ejecuta ` .\verificar.ps1 A1 `, ` .\verificar.ps1 A2 ` o ` .\verificar.ps1 A3 `. Cada ejecución genera secretos efímeros, bases `zaror_test_*` con sufijo aleatorio, puertos dinámicos y un directorio aislado en `run/`. El script deja las bases de prueba para inspección y detiene exclusivamente sus procesos Java.
