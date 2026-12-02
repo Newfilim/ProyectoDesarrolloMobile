@@ -46,6 +46,10 @@ fun LoginScreen(
 
     val estado by viewModel.estado.collectAsState()
 
+    var mensajePrueba by remember {
+        mutableStateOf<String?>(null)
+    }
+
     var mostrarContrasena by remember {
         mutableStateOf(false)
     }
@@ -81,6 +85,7 @@ fun LoginScreen(
 
         OutlinedTextField(
             value = estado.correo,
+            enabled = !estado.cargando,
             onValueChange = {
                 viewModel.actualizarCorreo(it)
             },
@@ -100,6 +105,7 @@ fun LoginScreen(
 
         OutlinedTextField(
             value = estado.contrasena,
+            enabled = !estado.cargando,
             onValueChange = {
                 viewModel.actualizarContrasena(it)
             },
@@ -144,15 +150,37 @@ fun LoginScreen(
 
         Button(
             onClick = {
-                val usuario = viewModel.iniciarSesion()
 
-                if (usuario != null) {
-                    onInicioCorrecto(usuario)
+                mensajePrueba = null
+
+                viewModel.iniciarSesionRemota { respuesta ->
+
+                    mensajePrueba =
+                        "Autenticación correcta\n" +
+                                "Nombre: ${respuesta.usuario.nombre}\n" +
+                                "Rol: ${respuesta.usuario.rol}\n" +
+                                "ID: ${respuesta.usuario.id}\n" +
+                                "Duración de sesión: ${respuesta.expiraEn} segundos"
                 }
             },
+            enabled = !estado.cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Iniciar sesión")
+            Text(
+                if (estado.cargando) {
+                    "Iniciando sesión..."
+                } else {
+                    "Iniciar sesión"
+                }
+            )
+        }
+        mensajePrueba?.let { mensaje ->
+
+            Text(
+                text = mensaje,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
 
         Text(
