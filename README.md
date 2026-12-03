@@ -1,163 +1,348 @@
-# Junta de Vecinos Población Zaror
+# Zaror | Gestión comunitaria
 
-Aplicación Android desarrollada para **Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC**, Evaluación Parcial 2 (2026).
+Aplicación Android para la **Junta de Vecinos Población Zaror**, orientada a centralizar la administración de espacios comunitarios, las solicitudes de reserva, la revisión de comprobantes de pago y el seguimiento de ingresos y gastos.
 
-**Repositorio:** https://github.com/Newfilim/ProyectoDesarrolloMobile  
-**Desarrollador identificado:** Cristopher Guerra Vergara  
-**Tecnologías principales:** Kotlin, Jetpack Compose, Material 3, MVVM y Room.
+Desarrollada en el contexto de la asignatura Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC, Experiencia de Aprendizaje 3 (2026).
 
-> Proyecto académico con cuentas y movimientos ficticios. No está diseñado para producción ni para gestionar dinero real.
+**Estado:** aplicación integrada con cuatro microservicios, pruebas ejecutadas y APK release firmado validado en dos computadores mediante Android Emulator.
 
-## 1. Objetivo
+## Funcionalidades
 
-Apoyar la gestión de reservas de espacios comunitarios y movimientos financieros de la **Junta de Vecinos Población Zaror**. La aplicación diferencia cuatro perfiles de uso: Residente, Administrador, Tesorería y Directiva.
-
-## 2. Funcionalidades por perfil
-
-| Perfil | Funcionalidades |
+| Perfil | Funciones |
 | --- | --- |
-| **Residente** | Inicio de sesión; consulta y filtrado de espacios; solicitud de reservas con fecha y horario; seguimiento de solicitudes; envío y reenvío de comprobantes con cámara o galería; consulta de su estado. |
-| **Administrador** | Consulta, creación y edición de cuentas de demostración; habilitación/deshabilitación de usuarios y espacios; aprobación y rechazo de reservas; comprobación de superposición de horarios aprobados. |
-| **Tesorería** | Revisión, confirmación y rechazo de comprobantes; registro manual de ingresos y gastos comunitarios. |
-| **Directiva** | Consulta de ingresos, gastos, balance y gráficos financieros. |
+| Residente | Consultar y filtrar espacios, revisar disponibilidad por fecha y horario, consultar el pronóstico meteorológico, solicitar reservas, consultar su estado y enviar o reenviar comprobantes mediante cámara o galería. |
+| Administrador | Crear, editar y habilitar o deshabilitar usuarios; administrar la disponibilidad de espacios; aprobar o rechazar reservas y gestionar el rechazo por impago cuando corresponde. |
+| Tesorería | Consultar comprobantes, confirmarlos o rechazarlos, registrar ingresos y gastos y consultar movimientos financieros. |
+| Directiva | Consultar ingresos, gastos, balance e informes gráficos para apoyar la gestión de recursos comunitarios. |
 
-**Espacios iniciales:** Quincho (25 personas), Sala multiuso (40) y Piscina (60). Su disponibilidad se administra desde la aplicación.
+### Reservas y comprobantes
 
-## 3. Flujo de reservas y pagos
+- El calendario muestra los bloques disponibles según el espacio y la fecha seleccionados. Las fechas pasadas y los horarios no disponibles no se pueden solicitar.
+- Una solicitud pendiente bloquea los bloques seleccionados. Si Administración la rechaza, estos vuelven a estar disponibles.
+- La aprobación genera un pago pendiente asociado a la reserva. El residente puede cargar un comprobante y Tesorería puede revisarlo, confirmarlo o rechazarlo. Un comprobante rechazado se puede reenviar.
+- El rechazo de un comprobante no libera automáticamente la reserva; la administración de reservas y la revisión de pagos son operaciones diferenciadas.
+- La confirmación de un comprobante **no registra automáticamente un ingreso**. Tesorería registra los movimientos financieros manualmente. La aplicación no fija tarifas de arriendo ni procesa transferencias bancarias.
 
-1. El residente selecciona un espacio habilitado, una fecha y un horario. Se validan el formulario, las fechas y los horarios permitidos.
-2. Se guarda una reserva `PENDIENTE` en Room.
-3. Administración la aprueba (`APROBADA`) o rechaza (`RECHAZADA`). Al aprobar, comprueba que no exista otra reserva **aprobada** del mismo espacio con horario superpuesto, incluidos horarios que cruzan medianoche.
-4. Una reserva aprobada genera un pago `PENDIENTE` asociado a ella.
-5. El residente sube una fotografía del comprobante y su estado pasa a `EN_REVISION`.
-6. Tesorería revisa la imagen y cambia el pago a `CONFIRMADO` o `RECHAZADO`. Un comprobante rechazado puede reenviarse.
-7. Tesorería **registra manualmente** el monto recibido en la pantalla de ingresos. Confirmar el comprobante **no genera automáticamente un ingreso contable**.
+Los horarios operativos son de domingo a jueves, de 08:00 a 22:00, y viernes y sábado, de 08:00 a 02:00 del día siguiente, en la zona horaria `America/Santiago`.
 
-**Estados de reserva:** `PENDIENTE`, `APROBADA`, `RECHAZADA`, `CANCELADA`.  
-**Estados de pago:** `PENDIENTE`, `EN_REVISION`, `CONFIRMADO`, `RECHAZADO`.
+### Pronóstico meteorológico
 
-**Horario permitido:** domingo a jueves, de 08:00 a 22:00; viernes y sábado, desde las 08:00 hasta las 02:00 del día siguiente.
+La pantalla de solicitud de reserva consulta la API externa de [Open-Meteo](https://open-meteo.com/) para mostrar un pronóstico diario referencial de Santiago: temperatura máxima y mínima, probabilidad máxima de precipitación, velocidad máxima del viento y descripción de las condiciones meteorológicas. La consulta cubre hasta 16 días de pronóstico, incluido el día actual.
 
-## 4. Arquitectura MVVM y POO
+La información meteorológica es complementaria: si no está disponible, no impide realizar una reserva. La interfaz identifica la fuente del pronóstico.
 
-```text
-app/src/main/java/com/example/gestionpsdm/
-├── model/          Modelos, estados de formularios y enumeraciones
-├── data/local/     Entidades, DAO, mappers, Room y migraciones
-├── repository/     Acceso y transformación de datos
-├── viewmodel/      Validaciones, estado observable y operaciones de UI
-├── ui/
-│   ├── screens/    Pantallas Jetpack Compose
-│   ├── components/ Componentes reutilizables y gráficos
-│   └── theme/      Tema, colores y tipografía
-├── navigation/     Rutas
-├── utils/          Utilidades para imágenes y archivos
-└── MainActivity.kt
+## Arquitectura
+
+El proyecto utiliza una arquitectura cliente-servidor con MVVM en Android y cuatro microservicios REST independientes en Spring Boot. MongoDB es la fuente de datos central del sistema; Room conserva una caché local de consultas y DataStore Preferences mantiene preferencias de la aplicación.
+
+```mermaid
+flowchart TD
+    UI[Android - Jetpack Compose y Material 3] --> VM[ViewModels - StateFlow]
+    VM --> REP[Repositorios]
+    REP --> ROOM[Room - cache de lectura]
+    REP --> DS[DataStore - preferencias]
+    REP --> HTTP[Retrofit / Gson]
+    HTTP --> AUTH[Auth :8080]
+    HTTP --> USU[Usuarios :8081]
+    HTTP --> RES[Reservas :8082]
+    HTTP --> FIN[Finanzas :8083]
+    REP --> CLIMA[Open-Meteo - HTTPS]
+    AUTH --> USU
+    RES --> USU
+    FIN --> USU
+    USU --> DBU[(zaror_usuarios_db)]
+    RES --> DBR[(zaror_reservas_db)]
+    FIN --> DBF[(zaror_finanzas_db)]
 ```
 
-El recorrido de acceso a datos es **Pantalla → ViewModel → Repository → DAO → Room**. Se utilizan `Flow` y `StateFlow` para reflejar cambios en la interfaz.
+| Microservicio | Puerto | Responsabilidad | Base de datos |
+| --- | ---: | --- | --- |
+| `auth-service` | 8080 | Autenticación y emisión de JWT | Sin base propia |
+| `usuarios-service` | 8081 | Cuentas, roles, estado y verificación de identidad | `zaror_usuarios_db` |
+| `reservas-service` | 8082 | Espacios, disponibilidad, reservas, pagos y comprobantes | `zaror_reservas_db` |
+| `finanzas-service` | 8083 | Ingresos, gastos, totales e informes | `zaror_finanzas_db` |
 
-La programación orientada a objetos se aplica mediante clases de modelo como `Usuario`, `Espacio`, `Reserva`, `Pago`, `Gasto` e `Ingreso`, con atributos, métodos de negocio y enumeraciones (`RolUsuario`, `EstadoReserva`, `EstadoPago`, `CategoriaGasto`). No se crean subclases artificiales para tipos de espacio o rol que comparten estructura y comportamiento.
+### Persistencia y seguridad
 
-## 5. Persistencia local
+- Las cuentas y los datos de negocio se almacenan en MongoDB con identificadores persistentes. Las cuentas ya no dependen de un repositorio en memoria.
+- MongoDB utiliza el replica set `rs0`, necesario para las operaciones transaccionales que protegen la consistencia de las reservas.
+- Room utiliza la base `zaror_cache_ea3.db` y la tabla `instantaneas`, con datos de consulta separados por cuenta, rol y recurso. Ante una pérdida de conexión, se pueden consultar los datos previamente almacenados cuando están disponibles, identificados como no actualizados. No se permiten nuevas escrituras ni autenticación sin conexión al backend.
+- DataStore Preferences conserva preferencias como el filtro de espacios habilitados. El token de sesión se mantiene en memoria; no se guardan contraseñas en la caché.
+- Las contraseñas de usuarios se protegen con BCrypt. Los servicios utilizan JWT HS256 con vigencia de ocho horas, control de permisos por rol y validación del estado vigente de las cuentas. La comunicación interna entre servicios utiliza un secreto independiente.
+- Los comprobantes se almacenan en un directorio privado del servidor, fuera del repositorio, y su acceso requiere autorización.
 
-La base **`zaror_database`** utiliza **Room / SQLite**, actualmente en versión **4**, con migraciones `1→2`, `2→3` y `3→4`.
+## Tecnologías
 
-| Tabla | Almacena |
+| Android | Backend y herramientas |
 | --- | --- |
-| `espacios` | Identificadores, capacidades y disponibilidad |
-| `reservas` | Solicitudes, fechas, horarios y aprobación |
-| `pagos` | Estados y referencia al comprobante |
-| `ingresos` | Movimientos ingresados manualmente |
-| `gastos` | Movimientos y categorías de gasto |
+| Kotlin, Jetpack Compose, Material 3 | Java 21, Spring Boot 4.0.10 |
+| MVVM, ViewModel, corrutinas y StateFlow | Spring Security, JWT, BCrypt, Lombok |
+| Navigation Compose | Spring Data MongoDB, MongoDB |
+| Retrofit 2.11.0, Gson, OkHttp | Maven Wrapper, REST, Swagger / OpenAPI |
+| Room, SQLite, KSP, DataStore Preferences | PowerShell, Git y GitHub |
+| Coil, cámara, galería y FileProvider | Pruebas de integración y verificación HTTP |
+| JUnit, Kotest, MockK, Compose UI Test, Kover | API externa Open-Meteo |
 
-Las imágenes de comprobantes se copian al almacenamiento privado de la aplicación para mantener el acceso tras reiniciarla. **DataStore Preferences** conserva la preferencia de filtro de espacios habilitados.
+Las versiones de dependencias se administran en `gradle/libs.versions.toml`, los archivos `build.gradle.kts` y los POM de Maven.
 
-**Excepción importante:** las cuentas de demostración y las modificaciones realizadas en Gestión de usuarios se mantienen en memoria (`UsuariosDemoRepository`); no persisten en Room al finalizar el proceso de la aplicación.
+## Estructura del repositorio
 
-Las instalaciones nuevas reciben espacios y algunos movimientos financieros **ficticios** de ejemplo. No equivalen a dinero real recibido o gastado.
+```text
+ProyectoDesarrolloMobile/
+├── app/
+│   ├── src/main/            # Código y recursos Android
+│   ├── src/debug/           # Configuración de desarrollo
+│   ├── src/release/         # Configuración de release
+│   ├── src/test/            # Pruebas locales
+│   ├── src/androidTest/     # Pruebas instrumentadas
+│   └── build.gradle.kts
+├── backend/
+│   ├── auth-service/
+│   ├── usuarios-service/
+│   ├── reservas-service/
+│   ├── finanzas-service/
+│   ├── pruebas/
+│   ├── .mvn/
+│   ├── pom.xml
+│   ├── mvnw.cmd
+│   ├── arrancar.ps1
+│   ├── verificar.ps1
+│   └── configuracion.env.example
+├── gradle/
+├── gradlew
+├── gradlew.bat
+├── build.gradle.kts
+├── settings.gradle.kts
+├── gradle.properties
+└── README.md
+```
 
-## 6. Formularios, interacción y animaciones
+El código Android se encuentra en `app/src/main/java/com/example/gestionpsdm/`, organizado en los paquetes `model`, `data/local`, `remote`, `repository`, `viewmodel`, `ui`, `navigation` y `utils`. Cada microservicio separa sus responsabilidades en paquetes de controladores, servicios, DTO, modelos, seguridad y repositorios cuando corresponde.
 
-- Formularios de acceso, gestión de usuarios, reservas, ingresos y gastos con validaciones y mensajes de error.
-- Comprobación de campos obligatorios, correos, contraseñas, fechas y horas, montos y categorías según el formulario.
-- Navegación entre pantallas por rol, tarjetas, controles de estado y retroalimentación visual.
-- **`AnimatedVisibility`** y **`Crossfade`** en la presentación de controles y estados; indicadores de procesamiento para acciones asíncronas.
-- Gráficos de ingresos, gastos por categoría y balance financiero.
+## Instalación y ejecución desde el código fuente
 
-## 7. Recursos nativos Android
+### 1. Requisitos
 
-- **Cámara:** `ActivityResultContracts.TakePicture()` y `FileProvider` para capturar comprobantes.
-- **Galería / selector de imágenes:** `ActivityResultContracts.GetContent()` para seleccionar fotografías existentes.
-- **Coil (`AsyncImage`)** muestra las imágenes en la aplicación. Los comprobantes se copian a archivos privados para conservarlos.
+- Android Studio con Android SDK 36 y herramientas de compilación compatibles con el proyecto.
+- Android Emulator con una imagen de Android compatible (API 24 o superior); se recomienda un Pixel 4 con API 35 para reproducir las pruebas.
+- JDK 21 configurado en el entorno y como Gradle JDK en Android Studio. Gradle Wrapper 8.13 y Maven Wrapper incluidos en el repositorio.
+- MongoDB Server 9.0 y MongoDB Shell (`mongosh`); se utilizó MongoDB 9.0.8 durante las pruebas.
+- PowerShell 5.1 o posterior para los scripts de ejecución en Windows.
+- Conexión a Internet para la primera descarga de dependencias y para el pronóstico meteorológico.
 
-## 8. Herramientas y bibliotecas
+### 2. Descargar el proyecto
 
-- **Android Studio**, Kotlin y Gradle.
-- **Jetpack Compose**, Material Design 3 y Navigation Compose.
-- **ViewModel**, corrutinas, `Flow`, `StateFlow` y MVVM.
-- **Room**, SQLite y KSP.
-- **DataStore Preferences**, Coil y Activity Result Contracts.
-- **JUnit**, Git y GitHub.
+```powershell
+git clone https://github.com/Newfilim/ProyectoDesarrolloMobile.git
+cd ProyectoDesarrolloMobile
+```
 
-Las versiones específicas se declaran en `gradle/libs.versions.toml` y `app/build.gradle.kts`.
+También se puede descargar y extraer el ZIP del código fuente desde GitHub. Se recomienda una ruta corta, por ejemplo `C:\Proyectos\Zaror`, para reducir problemas de longitud de rutas en Windows.
 
-## 9. Cuentas de demostración
+### 3. Preparar MongoDB
 
-| Perfil | Correo | Contraseña |
-| --- | --- | --- |
-| Residente | `residente@zaror.cl` | `Demo1234!` |
-| Administrador | `admin@zaror.cl` | `Demo1234!` |
-| Tesorería | `tesoreria@zaror.cl` | `Demo1234!` |
-| Directiva | `directiva@zaror.cl` | `Demo1234!` |
+En una terminal PowerShell, con MongoDB Server instalado, crear un directorio de datos privado e iniciar una instancia local dedicada:
 
-Estas credenciales están incluidas **solo para demostración académica**.
+```powershell
+$datos = Join-Path $HOME 'zaror\mongodb-data'
+New-Item -ItemType Directory -Force -Path $datos | Out-Null
+& 'C:\Program Files\MongoDB\Server\9.0\bin\mongod.exe' --port 27187 --bind_ip 127.0.0.1 --replSet rs0 --dbpath $datos
+```
 
-## 10. Instalación y ejecución
+Ajustar la ruta de `mongod.exe` según la instalación. Mantener esta terminal abierta. El puerto 27187 permite utilizar una instancia separada de una instalación convencional en el puerto 27017.
 
-1. Clonar el repositorio:
+En otra terminal, **solo si se trata de un replica set nuevo, que aún no ha sido inicializado**, ejecutar:
 
-   ```bash
-   git clone https://github.com/Newfilim/ProyectoDesarrolloMobile.git
-   ```
+```powershell
+mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27187'}]})"
+```
 
-2. Abrir la carpeta `ProyectoDesarrolloMobile` en **Android Studio**.
-3. Seleccionar un JDK compatible con Gradle; durante el desarrollo se utilizó **JDK 21** para sincronizar.
-4. Ejecutar **Gradle Sync** y esperar la descarga de dependencias.
-5. Iniciar un emulador o dispositivo Android compatible (**minSdk 24**); durante el desarrollo se utilizó un **Pixel 4 virtual**.
-6. Ejecutar la configuración **app** con **Run** e iniciar sesión con una cuenta de demostración.
+Verificar que exista un PRIMARY antes de iniciar el backend:
 
-Para comprobar la persistencia, cerrar y reabrir la aplicación **sin desinstalarla ni borrar sus datos**.
+```powershell
+mongosh 'mongodb://127.0.0.1:27187/admin?directConnection=true' --eval 'db.hello().isWritablePrimary'
+```
 
-## 11. Pruebas
+Debe devolver `true`. Si todavía devuelve `false`, comprobar el estado del replica set y volver a consultar. En ejecuciones posteriores se reutiliza el mismo directorio de datos; no se repite `rs.initiate()`.
 
-El proyecto contiene pruebas locales con **JUnit** para modelos y se ha comprobado manualmente el flujo de navegación entre los cuatro roles.
+### 4. Compilar e iniciar los microservicios
 
-Recorrido de verificación:
+Desde la raíz del repositorio, en una nueva terminal:
 
-1. Administrador: habilitar/deshabilitar espacios y comprobar el estado tras reiniciar.
-2. Residente: crear una reserva válida y comprobar errores de fecha y horario.
-3. Administrador: aprobar una reserva e intentar aprobar otra con horario superpuesto.
-4. Residente: subir un comprobante desde galería y desde cámara.
-5. Tesorería: rechazar, recibir un nuevo comprobante y confirmarlo.
-6. Tesorería: registrar ingresos y gastos manualmente.
-7. Directiva: consultar los totales y gráficos; reiniciar para comprobar la persistencia.
+```powershell
+cd backend
+java -version
+.\mvnw.cmd verify
+```
 
-## 12. Alcance y limitaciones
+Configurar el entorno de desarrollo e iniciar los servicios:
 
-- Aplicación **local** de demostración: no existe backend ni sincronización entre dispositivos.
-- Autenticación y perfiles mediante cuentas ficticias en memoria; no constituyen un sistema seguro de usuarios para producción.
-- Los ingresos se registran manualmente; confirmar un comprobante no acredita automáticamente un ingreso monetario.
-- Los conflictos de horario se comprueban al **aprobar** reservas. Una solicitud pendiente no bloquea por sí sola la franja horaria.
-- No está implementado el vencimiento automático de pagos a los tres días ni una tarifa obligatoria por espacio.
-- Los informes muestran movimientos registrados en la aplicación, incluidos datos iniciales ficticios.
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:UPLOAD_DIR = Join-Path $env:LOCALAPPDATA 'Zaror\comprobantes'
+$env:USUARIOS_SERVICE_URL = 'http://127.0.0.1:8081'
+$env:MONGODB_USUARIOS_URI = 'mongodb://127.0.0.1:27187/zaror_usuarios_db?replicaSet=rs0'
+$env:MONGODB_RESERVAS_URI = 'mongodb://127.0.0.1:27187/zaror_reservas_db?replicaSet=rs0'
+$env:MONGODB_FINANZAS_URI = 'mongodb://127.0.0.1:27187/zaror_finanzas_db?replicaSet=rs0'
+.\arrancar.ps1
+```
 
-## 13. Control de versiones y planificación
+Si `JAVA_HOME` está configurado, debe apuntar a un JDK 21 válido. El script genera los secretos de autenticación cuando no están definidos y solicita la contraseña de semilla mediante entrada oculta. Utilizar una contraseña propia de al menos ocho caracteres (máximo 72 bytes UTF-8), sin incorporarla al código. En una base ya inicializada, las cuentas conservan sus contraseñas existentes.
 
-Repositorio con historial de cambios: **https://github.com/Newfilim/ProyectoDesarrolloMobile**.
+Mantener la terminal abierta mientras se utiliza la aplicación. Para detener los microservicios, pulsar Enter cuando el script lo indique. Después, detener MongoDB de forma controlada desde su propia terminal mediante Ctrl+C.
 
-La planificación del equipo y su distribución de tareas se presentan mediante Trello o la herramienta colaborativa utilizada. **El enlace específico del tablero debe añadirse cuando esté disponible**; no está incluido en la copia revisada.
+Si PowerShell impide ejecutar scripts, comprobar la política con `Get-ExecutionPolicy -List` y seguir el procedimiento autorizado del equipo. No es necesario desactivar permanentemente las protecciones de Windows.
+
+### 5. Comprobar las API
+
+Con el perfil `dev`, Swagger está disponible en:
+
+| Servicio | Swagger UI |
+| --- | --- |
+| Auth | [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) |
+| Usuarios | [http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html) |
+| Reservas | [http://localhost:8082/swagger-ui/index.html](http://localhost:8082/swagger-ui/index.html) |
+| Finanzas | [http://localhost:8083/swagger-ui/index.html](http://localhost:8083/swagger-ui/index.html) |
+
+Para verificar la autenticación, utilizar `POST /api/auth/login` con una cuenta de desarrollo. Los endpoints protegidos requieren el JWT correspondiente y un rol autorizado.
+
+### 6. Ejecutar Android
+
+1. Abrir la raíz del repositorio en Android Studio y sincronizar Gradle.
+2. Configurar el SDK y el Gradle JDK si el IDE lo solicita.
+3. Crear e iniciar un emulador Android.
+4. Seleccionar la configuración `app` y ejecutar con **Run**.
+5. Iniciar sesión con una de las cuentas iniciales.
+
+Android utiliza `10.0.2.2` para acceder a los servicios HTTP del computador anfitrión desde el emulador. Los cuatro microservicios y MongoDB deben estar activos para las operaciones remotas.
+
+### Cuentas iniciales de desarrollo
+
+| Rol | Correo |
+| --- | --- |
+| Residente | `residente@zaror.cl` |
+| Administrador | `admin@zaror.cl` |
+| Tesorería | `tesoreria@zaror.cl` |
+| Directiva | `directiva@zaror.cl` |
+
+Estas cuentas se crean al inicializar una base nueva con el perfil `dev`, utilizando la contraseña de semilla definida durante el arranque. No se publican contraseñas en el repositorio. Los registros iniciales de desarrollo son ficticios y no representan movimientos financieros reales de la junta de vecinos.
+
+## APK firmado
+
+La versión de distribución Android se entrega como archivo independiente del repositorio de código fuente.
+
+| Dato | Valor |
+| --- | --- |
+| Nombre de distribución | `Zaror-release.apk` |
+| Identificador de aplicación | `com.example.gestionpsdm` |
+| Versión de aplicación | 1.0 (`versionCode: 1`) |
+| Compatibilidad mínima | Android 7.0 (API 24) |
+| SDK objetivo | API 36 |
+| Tipo de compilación | Release firmado |
+| Tamaño del APK validado | 9.745.443 bytes (aprox. 9,3 MiB) |
+| SHA-256 | `178B480D2D0CE18501D4AA7D01BBF98C4A4989BB0E28B577334AEB1899B22A35` |
+
+### Instalación del APK sin compilar Android
+
+Con el backend activo y el emulador iniciado, arrastrar el archivo APK a la ventana del emulador o ejecutar desde el directorio que contiene el APK:
+
+```powershell
+$adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+& $adb devices
+& $adb install -r '.\Zaror-release.apk'
+```
+
+ADB debe mostrar el emulador en estado `device` y la instalación debe terminar con `Success`. Si existe una versión instalada con otra firma, Android puede exigir desinstalarla antes; esto elimina sus datos locales, por lo que debe evaluarse antes de hacerlo. Los datos del backend se conservan independientemente.
+
+Para verificar el hash del archivo recibido:
+
+```powershell
+Get-FileHash '.\Zaror-release.apk' -Algorithm SHA256
+```
+
+Para generar un nuevo APK firmado, usar **Build > Generate Signed Bundle / APK > APK** en Android Studio, seleccionar `release` y utilizar un KeyStore autorizado. Para actualizar una instalación existente con el mismo identificador debe mantenerse la firma correspondiente. El KeyStore original y sus contraseñas no se incluyen en GitHub.
+
+**Conectividad:** el APK entregado está configurado para Android Emulator y no contiene el backend. En un teléfono físico puede instalarse si es compatible, pero la conexión a los servicios requiere una configuración de red distinta. La instalación por sí sola no permite utilizar las funciones remotas.
+
+## Pruebas y validación
+
+Resultados registrados para la versión integrada:
+
+| Tipo de prueba | Resultado |
+| --- | ---: |
+| Pruebas locales Android | 79/79 |
+| Pruebas instrumentadas Android | 11/11 |
+| Total de pruebas automatizadas Android | **90/90** |
+| Verificaciones HTTP del backend (fase A3) | 133/133 |
+| Comprobaciones funcionales de Open-Meteo | 12/12 |
+| Comprobaciones del APK release firmado | 15/15 |
+| Pruebas funcionales en un segundo computador | 14/14 |
+| Pruebas de apagado, reinicio y persistencia en el segundo computador | 8/8 |
+
+Las verificaciones manuales incluyen navegación por roles, disponibilidad de espacios, reservas, carga y confirmación de comprobantes, gestión financiera y conservación de datos después del reinicio.
+
+### Cobertura de código Android
+
+Informe Kover del módulo `app` (variante debug):
+
+| Paquete | Líneas cubiertas / total | Cobertura |
+| --- | ---: | ---: |
+| `model` | 135/138 | 97,83 % |
+| `remote.dto` | 66/66 | 100 % |
+| `repository` | 116/154 | 75,32 % |
+| `viewmodel` | 276/344 | 80,23 % |
+| `utils` | 56/75 | 74,67 % |
+| `remote.client` | 23/52 | 44,23 % |
+| **Paquetes seleccionados** | **672/829** | **81,06 %** |
+| **Global del módulo** | **688/3.755** | **18,32 %** |
+
+El 81,06 % corresponde a los seis paquetes seleccionados para evaluar la lógica de aplicación, no a la totalidad del código. El informe global incluye las pantallas y demás clases; esta medición de Kover no incorpora la ejecución de las pruebas instrumentadas de Compose.
+
+### Reproducir las pruebas
+
+Desde la raíz del proyecto:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:connectedDebugAndroidTest
+.\gradlew.bat :app:koverHtmlReportDebug :app:koverXmlReportDebug
+```
+
+Las pruebas instrumentadas requieren un emulador o dispositivo conectado. El reporte HTML de Kover se genera en `app/build/reports/kover/htmlDebug/index.html`.
+
+Para ejecutar las pruebas Maven y las verificaciones HTTP del backend:
+
+```powershell
+cd backend
+.\mvnw.cmd verify
+.\verificar.ps1 A3
+```
+
+Mantener MongoDB disponible y seguir las condiciones de [configuración local](backend/CONFIGURACION_LOCAL.md). Las verificaciones HTTP crean datos y bases de prueba aisladas.
+
+## Documentación técnica complementaria
+
+- [README del backend](backend/README.md)
+- [Arquitectura del backend](backend/ARQUITECTURA_BACKEND.md)
+- [Configuración local](backend/CONFIGURACION_LOCAL.md)
+- [Contrato de las API REST](backend/CONTRATO_API.md)
+- [Checklist de Swagger](backend/CHECKLIST_SWAGGER.md)
+- [Resultados de pruebas del backend](backend/RESULTADOS_PRUEBAS.md)
+- [Integración Android y backend](INTEGRACION_ANDROID_EA3.md)
+- [Resultados de testing Android](RESULTADOS_TESTING_EA3.md)
+
+## Alcance actual y despliegue
+
+Zaror está orientado a las necesidades de la Junta de Vecinos Población Zaror. La versión actual se ejecuta en un entorno local con microservicios Spring Boot y persistencia MongoDB, y permite validar los flujos funcionales del sistema.
+
+Para su operación con usuarios reales desde distintos dispositivos y redes, se requiere desplegar el backend en infraestructura accesible y administrada, habilitar HTTPS con certificados válidos, configurar el cliente Android para ese entorno, proteger MongoDB y los secretos, definir copias de seguridad y aplicar controles de acceso y protección de datos adecuados. La configuración local HTTP y las cuentas iniciales de desarrollo no deben utilizarse directamente como configuración de producción.
+
+## Control de versiones y privacidad
+
+La rama `main` contiene el código fuente, las pruebas, los recursos y las configuraciones necesarias para reconstruir el proyecto. Las compilaciones, cachés, configuraciones locales del IDE, archivos de firma, secretos, datos de MongoDB y comprobantes se mantienen fuera del control de versiones. No incorporar credenciales reales ni datos personales a los commits o a los archivos de distribución.
 
 ---
 
-**Proyecto académico — Duoc UC, 2026.**
+**Zaror — Junta de Vecinos Población Zaror**  
+
+Desarrollo de Aplicaciones Móviles · Duoc UC · 2026

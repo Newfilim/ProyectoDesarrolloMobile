@@ -1,18 +1,67 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
 
-# Generated Kotlin diagnostic and IDE files
+# Android Studio e IntelliJ
+.idea/
+*.iml
+
+# Gradle y Kotlin
+.gradle/
 .kotlin/
+**/build/
+
+# Configuraciones locales
+local.properties
+**/.local/
+**/.externalNativeBuild/
+**/.cxx/
+captures/
+
+# Compilaciones Android
+/app/release/
+*.apk
+*.aab
+
+# Firma de aplicaciones
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+keystore.properties
+signing.properties
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+*.env
+configuracion.env
+secrets.properties
+secrets.yml
+secrets.json
+
+# Maven
+**/target/
+/backend/.maven-repository/
+/backend/.mvn-cache/
+
+# Archivos de ejecucion
+/backend/run/
+/backend/logs/
+/backend/datos/
+/backend/comprobantes/
+*.log
+*.pid
+
+# Archivos de bases de datos locales
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
